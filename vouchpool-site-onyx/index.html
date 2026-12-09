@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vouch Pool</title>
+  <meta name="description" content="People post a need with proof. Donors lock funds and choose how many community vouches must happen before the money is released.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#app">Skip to content</a>
+  <div class="band" aria-hidden="true"></div>
+  <header class="top">
+    <a class="brand" href="#/">Vouch Pool</a>
+    <nav aria-label="Main">
+      <a href="#/" data-nav="home">Open needs</a>
+      <a href="#/new" data-nav="new">Post a need</a>
+      <a href="#/verify" data-nav="verify">Become a voucher</a>
+    </nav>
+    <div id="wallet"></div>
+  </header>
+  <main id="app" tabindex="-1">
+    <noscript><p class="page">This site needs JavaScript to read the chain.</p></noscript>
+  </main>
+  <footer id="foot"></footer>
+  <div id="toasts" role="status" aria-live="polite"></div>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

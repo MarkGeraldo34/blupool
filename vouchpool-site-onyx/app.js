@@ -1,0 +1,567 @@
+(function () {
+  "use strict";
+
+  var C = window.VOUCHPOOL_CONFIG;
+  var UG = 1000000; // ugnot per GNOT
+  var app = document.getElementById("app");
+  var state = { address: "", me: null };
+  var renderToken = 0;
+
+  // ---------------------------------------------------------------- helpers
+
+  // Builds DOM nodes. Text is always set with textContent, never as HTML,
+  // because posts are written by strangers.
+  function h(tag, attrs, kids) {
+    var el = document.createElement(tag);
+    attrs = attrs || {};
+    Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === "class") el.className = v;
+      else if (k === "text") el.textContent = v;
+      else if (k.indexOf("on") === 0) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : v);
+    });
+    (kids || []).forEach(function (kid) {
+      if (kid === null || kid === undefined || kid === false) return;
+      el.appendChild(typeof kid === "string" ? document.createTextNode(kid) : kid);
+    });
+    return el;
+  }
+
+  function short(addr) {
+    return addr && addr.length > 14 ? addr.slice(0, 7) + "…" + addr.slice(-5) : addr || "";
+  }
+
+  function gnot(ugnot) {
+    return Number((ugnot / UG).toFixed(6)).toString() + " GNOT";
+  }
+
+  function plural(n, one, many) {
+    return n + " " + (n === 1 ? one : many);
+  }
+
+  function ago(sec, now) {
+    var d = Math.max(0, now - sec);
+    if (d < 90) return "just now";
+    if (d < 5400) return Math.round(d / 60) + " min ago";
+    if (d < 129600) return Math.round(d / 3600) + " h ago";
+    return Math.round(d / 86400) + " days ago";
+  }
+
+  function left(sec, now) {
+    var d = sec - now;
+    if (d <= 0) return "Expired";
+    if (d < 5400) return "Expires in " + Math.max(1, Math.round(d / 60)) + " min";
+    if (d < 129600) return "Expires in " + Math.round(d / 3600) + " h";
+    return "Expires in " + Math.round(d / 86400) + " days";
+  }
+
+  function toast(msg, bad) {
+    var box = document.getElementById("toasts");
+    var t = h("div", { class: "toast" + (bad ? " bad" : ""), text: msg });
+    box.appendChild(t);
+    setTimeout(function () { t.remove(); }, bad ? 9000 : 4500);
+  }
+
+  function copy(text, okMsg) {
+    var done = function () { toast(okMsg || "Copied."); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { toast("Copy failed. Select the text and copy it by hand.", true); });
+    } else {
+      toast("Copy is not available in this browser.", true);
+    }
+  }
+
+  // ------------------------------------------------------------- chain reads
+
+  async function read(path) {
+    var res;
+    try {
+      res = await fetch(C.proxyPath, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "abci_query",
+          params: { path: "vm/qrender", data: btoa(C.realm + ":" + path) }
+        })
+      });
+    } catch (e) {
+      throw new Error("Could not reach the site's chain reader.");
+    }
+    var json;
+    try { json = await res.json(); } catch (e) { throw new Error("The chain reader sent back something unreadable."); }
+    if (!res.ok || json.error) {
+      throw new Error((json.error && (json.error.message || json.error.data)) || "The chain reader returned an error.");
+    }
+    var r = json.result && json.result.response;
+    var base = r && (r.ResponseBase || r);
+    if (!base) throw new Error("The chain reply had an unexpected shape.");
+    if (base.Error) throw new Error("The realm did not answer. Check the realm path in config.js and that it is deployed.");
+    var bytes = Uint8Array.from(atob(base.Data || ""), function (c) { return c.charCodeAt(0); });
+    var text = new TextDecoder().decode(bytes);
+    try { return JSON.parse(text); } catch (e) { throw new Error("The realm answered, but not with data this site understands. Redeploy the latest realm files."); }
+  }
+
+  // ----------------------------------------------------------------- wallet
+
+  function walletReady() { return !!window.adena; }
+
+  async function connect() {
+    if (!walletReady()) {
+      toast("No wallet found. Install the Adena wallet extension, then reload this page.", true);
+      return;
+    }
+    try {
+      await window.adena.AddEstablish(C.appName);
+      var acc = await window.adena.GetAccount();
+      var addr = acc && ((acc.data && acc.data.address) || acc.address);
+      if (!addr) throw new Error("The wallet did not return an address.");
+      state.address = addr;
+      try { localStorage.setItem("vp_addr", addr); } catch (e) {}
+      await refreshMe();
+      toast("Wallet connected.");
+    } catch (e) {
+      toast("Could not connect the wallet: " + (e && e.message ? e.message : "request was declined."), true);
+    }
+    drawWallet();
+    route();
+  }
+
+  function disconnect() {
+    state.address = "";
+    state.me = null;
+    try { localStorage.removeItem("vp_addr"); } catch (e) {}
+    drawWallet();
+    route();
+  }
+
+  async function refreshMe() {
+    state.me = null;
+    if (!state.address) return;
+    try { state.me = await read("api/me/" + state.address); } catch (e) { state.me = null; }
+  }
+
+  function drawWallet() {
+    var box = document.getElementById("wallet");
+    box.textContent = "";
+    if (!state.address) {
+      box.appendChild(h("button", { class: "btn small", type: "button", onclick: connect, text: "Connect wallet" }));
+      return;
+    }
+    var pts = state.me ? plural(state.me.points, "point", "points") : "";
+    box.appendChild(h("div", { class: "who" }, [
+      h("strong", { text: short(state.address) }),
+      h("span", { class: "muted", text: pts })
+    ]));
+    box.appendChild(h("button", { class: "btn small ghost", type: "button", onclick: disconnect, text: "Disconnect" }));
+  }
+
+  function gnokeyCommand(func, args, sendUg) {
+    var parts = ['gnokey maketx call', '-pkgpath "' + C.realm + '"', '-func "' + func + '"'];
+    args.forEach(function (a) { parts.push('-args "' + String(a).replace(/"/g, '\\"') + '"'); });
+    if (sendUg) parts.push('-send "' + sendUg + 'ugnot"');
+    parts.push("-gas-fee " + C.gasFee + "ugnot", "-gas-wanted " + C.gasWanted,
+      "-chainid " + C.chainId, '-remote "' + C.publicRpc + '"', "-broadcast", "YOUR_KEY_NAME");
+    return parts.join(" \\\n  ");
+  }
+
+  async function callRealm(func, args, sendUg) {
+    if (!walletReady()) throw new Error("No wallet found. Install the Adena wallet extension, or use the gnokey command instead.");
+    if (!state.address) throw new Error("Connect your wallet first.");
+    var message = {
+      type: "/vm.m_call",
+      value: {
+        caller: state.address,
+        send: sendUg ? sendUg + "ugnot" : "",
+        pkg_path: C.realm,
+        func: func,
+        args: args.map(String)
+      }
+    };
+    var res = await window.adena.DoContract({ messages: [message], gasFee: C.gasFee, gasWanted: C.gasWanted });
+    if (res && res.status && res.status !== "success") {
+      throw new Error(res.message || "The wallet reported that the transaction failed.");
+    }
+    return res;
+  }
+
+  // One button that sends a transaction, plus a fallback that copies the gnokey command.
+  function actionButtons(label, func, args, sendUg, onDone, opts) {
+    opts = opts || {};
+    var note = h("p", { class: "form-note", "aria-live": "polite" });
+    var btn = h("button", { class: "btn", type: "button", text: label });
+    if (opts.disabledReason) { btn.disabled = true; note.textContent = opts.disabledReason; }
+    btn.addEventListener("click", async function () {
+      if (typeof args === "function") {
+        var built = args();
+        if (built.error) { note.className = "form-note bad"; note.textContent = built.error; return; }
+        func = built.func || func; sendUg = built.send; var a = built.args; return go(a);
+      }
+      return go(args);
+    });
+    async function go(a) {
+      btn.disabled = true;
+      note.className = "form-note";
+      note.textContent = "Waiting for your wallet to confirm…";
+      try {
+        await callRealm(func, a, sendUg);
+        note.textContent = "";
+        toast(label + ": done. It can take a few seconds to show up.");
+        setTimeout(function () { refreshMe().then(drawWallet); onDone && onDone(); }, 2500);
+      } catch (e) {
+        note.className = "form-note bad";
+        note.textContent = (e && e.message) || "That did not go through.";
+        btn.disabled = false;
+      }
+    }
+    var cmd = h("button", {
+      class: "btn small ghost", type: "button", text: "Copy gnokey command",
+      onclick: function () {
+        var a = typeof args === "function" ? args() : { args: args, send: sendUg };
+        if (a.error) { note.className = "form-note bad"; note.textContent = a.error; return; }
+        copy(gnokeyCommand(a.func || func, a.args || args, a.send !== undefined ? a.send : sendUg), "gnokey command copied.");
+      }
+    });
+    return h("div", { class: "action" }, [h("div", { class: "action-buttons" }, [btn, cmd]), note]);
+  }
+
+  // ----------------------------------------------------------------- ladder
+
+  // Each deposit is a rung, ordered by the vouch count that releases it.
+  // The marker shows where the post stands now.
+  function ladder(deposits, vouches, now, opts) {
+    opts = opts || {};
+    var rungs = deposits.slice().sort(function (a, b) { return a.threshold - b.threshold || a.id - b.id; });
+    var ol = h("ol", { class: "ladder" });
+    var placed = false;
+
+    function marker() {
+      return h("li", { class: "marker" }, [
+        h("div", { class: "marker-dot", "aria-hidden": "true" }),
+        h("div", { class: "marker-tag", text: plural(vouches, "vouch", "vouches") + " so far" })
+      ]);
+    }
+
+    rungs.forEach(function (d) {
+      if (!placed && d.threshold > vouches) { ol.appendChild(marker()); placed = true; }
+      var st = d.status;
+      if (st === "active" && now > d.expires) st = "expired";
+      var line;
+      if (st === "released") line = "Released to the author.";
+      else if (st === "reclaimed") line = "Returned to the donor.";
+      else if (st === "expired") line = "Not released in time. The donor can take it back.";
+      else line = "Waiting for " + plural(d.threshold - vouches, "more vouch", "more vouches") + "." + (opts.noExpiry ? "" : " " + left(d.expires, now) + ".");
+
+      var kids = [
+        h("div", { class: "rung-amount", text: gnot(d.amount) }),
+        h("div", { class: "rung-meta", text: "From " + short(d.donor) + ". Released at " + plural(d.threshold, "vouch", "vouches") + "." }),
+        h("div", { class: "rung-state", text: line })
+      ];
+      if (opts.canReclaim && opts.canReclaim(d) && st === "expired") {
+        kids.push(actionButtons("Reclaim " + gnot(d.amount), "Reclaim", [opts.postId, d.id], 0, opts.onDone));
+      }
+      ol.appendChild(h("li", { class: "rung", "data-state": st, "data-id": d.id }, [
+        h("div", { class: "rung-num", text: String(d.threshold), "aria-hidden": "true" }),
+        h("div", {}, kids)
+      ]));
+    });
+    if (!placed) ol.appendChild(marker());
+    return ol;
+  }
+
+  // ------------------------------------------------------------------ views
+
+  function errorBlock(message, retry) {
+    return h("div", { class: "error-block", role: "alert" }, [
+      h("p", { text: message }),
+      h("button", { class: "btn small", type: "button", onclick: retry, text: "Try again" })
+    ]);
+  }
+
+  function heroDemo() {
+    var steps = [
+      { id: 0, donor: "g1ama…demo1", amount: 3 * UG, threshold: 3 },
+      { id: 1, donor: "g1tun…demo2", amount: 1 * UG, threshold: 5 },
+      { id: 2, donor: "g1ife…demo3", amount: 5 * UG, threshold: 8 }
+    ];
+    var count = 2;
+    var box = h("div", { class: "demo" });
+    var prev = {};
+
+    function draw() {
+      var deps = steps.map(function (s) {
+        return { id: s.id, donor: s.donor, amount: s.amount, threshold: s.threshold,
+          status: s.threshold <= count ? "released" : "active", expires: 4102444800 };
+      });
+      box.textContent = "";
+      box.appendChild(h("h2", { text: "How a post fills up" }));
+      box.appendChild(h("p", { class: "demo-note", text: "Example only. Each donor picks how many vouches must happen before their money moves." }));
+      var l = ladder(deps, count, 0, { noExpiry: true });
+      Array.prototype.forEach.call(l.querySelectorAll(".rung"), function (li) {
+        var id = li.getAttribute("data-id");
+        var now = li.getAttribute("data-state");
+        if (prev[id] === "active" && now === "released") li.classList.add("pop");
+        prev[id] = now;
+      });
+      box.appendChild(l);
+      var done = count >= 8;
+      box.appendChild(h("button", {
+        class: "btn small", type: "button", text: done ? "Start the example again" : "Add a vouch",
+        onclick: function () { count = done ? 2 : count + 1; if (done) prev = {}; draw(); }
+      }));
+    }
+    draw();
+    steps.forEach(function (s) { prev[s.id] = s.threshold <= count ? "released" : "active"; });
+    return box;
+  }
+
+  async function viewHome(token) {
+    var wrap = h("div", {}, [
+      h("section", { class: "hero" }, [
+        h("div", {}, [
+          h("h1", { text: "Help lands when people vouch." }),
+          h("p", { class: "lead", text: "Someone posts a need with proof. Donors lock funds and choose how many community vouches must happen before the money is released to that person." }),
+          h("div", { class: "hero-actions" }, [
+            h("a", { class: "btn", href: "#/new", text: "Post a need" }),
+            h("a", { class: "btn ghost", href: "#/verify", text: "Become a voucher" })
+          ])
+        ]),
+        heroDemo()
+      ]),
+      h("section", { class: "section", "aria-labelledby": "open-h" }, [
+        h("h2", { id: "open-h", text: "Open needs" }),
+        h("div", { id: "feed-slot", class: "muted", text: "Reading the chain…" })
+      ])
+    ]);
+    app.textContent = "";
+    app.appendChild(wrap);
+
+    var slot = document.getElementById("feed-slot");
+    try {
+      var data = await read("api/posts");
+      if (token !== renderToken) return;
+      slot.className = "";
+      slot.textContent = "";
+      if (!data.posts.length) {
+        slot.appendChild(h("p", { class: "muted", text: "No needs have been posted yet." }));
+        slot.appendChild(h("a", { class: "btn small", href: "#/new", text: "Post the first need" }));
+        return;
+      }
+      slot.appendChild(h("p", { class: "muted", text: plural(data.total, "post", "posts") + " in total. " + plural(data.eligible, "verified voucher", "verified vouchers") + "." }));
+      var ul = h("ul", { class: "feed" });
+      data.posts.forEach(function (p) {
+        ul.appendChild(h("li", {}, [
+          h("a", { class: "need", href: "#/post/" + p.id }, [
+            h("span", { class: "need-title", text: p.title }),
+            h("span", { class: "need-count" }, [h("strong", { text: String(p.vouches) }), h("span", { text: p.vouches === 1 ? "vouch" : "vouches" })]),
+            h("span", { class: "need-meta" }, [
+              short(p.author) + ", " + ago(p.created, data.now) + " ",
+              p.closed ? h("span", { class: "chip", text: "Closed" }) : h("span", { class: "chip", text: plural(p.live, "deposit", "deposits") + " waiting" })
+            ])
+          ])
+        ]));
+      });
+      slot.appendChild(ul);
+    } catch (e) {
+      if (token !== renderToken) return;
+      slot.className = "";
+      slot.textContent = "";
+      slot.appendChild(errorBlock(e.message, route));
+    }
+  }
+
+  async function viewPost(id, token) {
+    app.textContent = "";
+    var page = h("div", { class: "page" }, [h("p", { class: "muted", text: "Reading the chain…" })]);
+    app.appendChild(page);
+    var data;
+    try {
+      data = await read("api/post/" + id);
+      if (data.error || !data.post) throw new Error("That post does not exist.");
+    } catch (e) {
+      if (token !== renderToken) return;
+      page.textContent = "";
+      page.appendChild(h("a", { class: "back", href: "#/", text: "Back to open needs" }));
+      page.appendChild(errorBlock(e.message, route));
+      return;
+    }
+    if (token !== renderToken) return;
+    var p = data.post, now = data.now;
+    var me = state.address;
+    var isAuthor = me && me === p.author;
+    var eligible = !!(state.me && state.me.eligible);
+    var already = me && p.vouchers.indexOf(me) !== -1;
+    var live = p.deposits.filter(function (d) { return d.status === "active" && now <= d.expires; });
+    var active = p.deposits.filter(function (d) { return d.status === "active"; });
+    var taken = live.map(function (d) { return d.threshold; }).sort(function (a, b) { return a - b; });
+
+    page.textContent = "";
+    page.appendChild(h("a", { class: "back", href: "#/", text: "Back to open needs" }));
+    page.appendChild(h("h1", { class: "post-title", text: p.title }));
+    page.appendChild(h("p", { class: "byline", text: "Posted by " + short(p.author) + ", " + ago(p.created, now) + (p.closed ? ". Closed." : "") }));
+    page.appendChild(h("p", { class: "post-body", text: p.body }));
+
+    var proof = h("div", { class: "proof" }, [h("strong", { text: "Proof: " })]);
+    if (/^https?:\/\//i.test(p.proof)) {
+      proof.appendChild(h("a", { href: p.proof, target: "_blank", rel: "noopener noreferrer", text: p.proof }));
+    } else {
+      proof.appendChild(document.createTextNode(p.proof));
+    }
+    page.appendChild(proof);
+    page.appendChild(h("p", { class: "hint", text: "The chain cannot check proof. Open it, judge it, and only then vouch or give." }));
+
+    // Deposits
+    var depPanel = h("section", { class: "panel", "aria-labelledby": "dep-h" }, [h("h2", { id: "dep-h", text: "Deposits waiting on vouches" })]);
+    if (!p.deposits.length) {
+      depPanel.appendChild(h("p", { class: "muted", text: "No one has put money on this need yet." }));
+      depPanel.appendChild(ladder([], p.vouches, now));
+    } else {
+      depPanel.appendChild(ladder(p.deposits, p.vouches, now, {
+        postId: p.id,
+        canReclaim: function (d) { return me && me === d.donor; },
+        onDone: route
+      }));
+    }
+    page.appendChild(depPanel);
+
+    // Vouch
+    var vouchPanel = h("section", { class: "panel", "aria-labelledby": "vouch-h" }, [h("h2", { id: "vouch-h", text: "Vouch for this need" })]);
+    var reason = "";
+    if (p.closed) reason = "This post is closed.";
+    else if (!me) reason = "Connect your wallet to vouch.";
+    else if (isAuthor) reason = "You cannot vouch for your own post.";
+    else if (!eligible) reason = "This wallet is not verified as a voucher yet.";
+    else if (already) reason = "You have already vouched for this post.";
+    vouchPanel.appendChild(h("p", { text: "A vouch says you looked at the proof and believe this need is real. Vouches cannot be taken back." }));
+    if (me && !eligible && !isAuthor) vouchPanel.appendChild(h("p", {}, [h("a", { href: "#/verify", text: "See how to become a voucher" })]));
+    vouchPanel.appendChild(actionButtons("Vouch", "Vouch", [p.id], 0, route, { disabledReason: reason }));
+    page.appendChild(vouchPanel);
+
+    // Give
+    var givePanel = h("section", { class: "panel", "aria-labelledby": "give-h" }, [h("h2", { id: "give-h", text: "Put money on this need" })]);
+    var giveReason = p.closed ? "This post is closed." : isAuthor ? "You cannot fund your own post." : !me ? "Connect your wallet to give." : "";
+    givePanel.appendChild(h("p", { text: "Your money is locked here. It goes to the author when the post reaches your vouch count within 7 days. If it does not, you can take it back." }));
+    var amt = h("input", { id: "amt", type: "number", min: "1", step: "0.1", value: "1", inputmode: "decimal" });
+    var thr = h("input", { id: "thr", type: "number", min: String(p.vouches + 1), max: "100", step: "1", value: String(Math.max(p.vouches + 1, 3)), inputmode: "numeric" });
+    givePanel.appendChild(h("div", { class: "split" }, [
+      h("div", { class: "field" }, [h("label", { for: "amt", text: "Amount in GNOT" }), amt, h("p", { class: "hint", text: "At least 1 GNOT. You earn 1 point per whole GNOT once it is released." })]),
+      h("div", { class: "field" }, [h("label", { for: "thr", text: "Release at this many vouches" }), thr,
+        h("p", { class: "hint", text: "Must be above " + p.vouches + ". " + (taken.length ? "Already used: " + taken.join(", ") + "." : "No thresholds used yet.") })])
+    ]));
+    givePanel.appendChild(actionButtons("Lock funds", "Deposit", function () {
+      var a = Number(amt.value), t = parseInt(thr.value, 10);
+      var ug = Math.round(a * UG);
+      if (!isFinite(a) || ug < UG) return { error: "Enter at least 1 GNOT." };
+      if (!(t > p.vouches)) return { error: "Pick a vouch count above " + p.vouches + "." };
+      if (t > 100) return { error: "The highest vouch count allowed is 100." };
+      if (taken.indexOf(t) !== -1) return { error: "Another donor already uses " + t + " vouches on this post. Pick a different number." };
+      return { func: "Deposit", args: [p.id, t], send: ug };
+    }, 0, route, { disabledReason: giveReason }));
+    page.appendChild(givePanel);
+
+    // Close
+    if (isAuthor && !p.closed) {
+      var closePanel = h("section", { class: "panel", "aria-labelledby": "close-h" }, [
+        h("h2", { id: "close-h", text: "Close your post" }),
+        h("p", { text: active.length ? "You can close once every deposit has been released or taken back." : "Closing lets you post a new need. This cannot be undone." })
+      ]);
+      closePanel.appendChild(actionButtons("Close post", "ClosePost", [p.id], 0, route, { disabledReason: active.length ? "Deposits are still waiting." : "" }));
+      page.appendChild(closePanel);
+    }
+  }
+
+  function viewNew() {
+    app.textContent = "";
+    var title = h("input", { id: "t", type: "text", maxlength: "120", autocomplete: "off" });
+    var body = h("textarea", { id: "b", maxlength: "2000" });
+    var proof = h("input", { id: "p", type: "text", maxlength: "500", autocomplete: "off", placeholder: "https://…" });
+    var reason = !state.address ? "Connect your wallet to post." : "";
+    app.appendChild(h("div", { class: "page" }, [
+      h("h1", { text: "Post a need" }),
+      h("p", { class: "lead", text: "Say what you need, why, and show proof. Donors and vouchers will read this before they act." }),
+      h("div", { class: "field" }, [h("label", { for: "t", text: "Headline" }), title, h("p", { class: "hint", text: "Up to 120 characters. Say what you need in plain words." })]),
+      h("div", { class: "field" }, [h("label", { for: "b", text: "What happened and what you need" }), body, h("p", { class: "hint", text: "Up to 2000 characters. Include the amount you are hoping for." })]),
+      h("div", { class: "field" }, [h("label", { for: "p", text: "Proof" }), proof, h("p", { class: "hint", text: "A link to a bill, letter, report or photo, or a hash of a document. Up to 500 characters. Everyone can see it." })]),
+      h("p", { class: "hint", text: "You can have one open post at a time." }),
+      actionButtons("Publish need", "CreatePost", function () {
+        var t = title.value.trim(), b = body.value.trim(), pr = proof.value.trim();
+        if (!t) return { error: "Add a headline." };
+        if (!b) return { error: "Describe what you need." };
+        if (!pr) return { error: "Add proof. Posts without it are not accepted." };
+        return { func: "CreatePost", args: [t, b, pr], send: 0 };
+      }, 0, function () { location.hash = "#/"; }, { disabledReason: reason })
+    ]));
+  }
+
+  async function viewVerify() {
+    app.textContent = "";
+    var status = h("p", { class: "muted", text: state.address ? "Checking your status…" : "Connect your wallet to see your status." });
+    var page = h("div", { class: "page" }, [
+      h("h1", { text: "Become a voucher" }),
+      h("p", { class: "lead", text: "Only verified members can vouch. This keeps fake posts from vouching for themselves." }),
+      h("p", { text: "Verification happens off the chain, because the chain cannot see Telegram. The rule is a Telegram account that is at least 4 years old." }),
+      h("ol", {}, [
+        h("li", { text: "Connect your wallet and copy your address below." }),
+        h("li", { text: "Send that address to the verifier on Telegram." }),
+        h("li", { text: "The verifier checks your account and, if it qualifies, marks your address on the chain." }),
+        h("li", { text: "Come back here. Your status below changes to verified." })
+      ]),
+      h("p", { class: "hint", text: "Telegram does not publish account creation dates, so the verifier can only estimate age. The verifier is a trusted party for this one step. Everything else is enforced by the realm. Only a yes or no is stored on the chain, never your Telegram name." }),
+      h("div", { class: "panel" }, [
+        h("h2", { text: "Your status" }),
+        status
+      ])
+    ]);
+    app.appendChild(page);
+    var panel = page.querySelector(".panel");
+    if (C.verifierUrl) {
+      panel.appendChild(h("p", {}, [h("a", { class: "btn", href: C.verifierUrl, target: "_blank", rel: "noopener noreferrer", text: "Open the verifier on Telegram" })]));
+    } else {
+      panel.appendChild(h("p", { class: "hint", text: "The verifier link has not been set up yet." }));
+    }
+    if (state.address) {
+      panel.appendChild(h("p", { class: "muted", text: state.address }));
+      panel.appendChild(h("button", { class: "btn small ghost", type: "button", text: "Copy my address", onclick: function () { copy(state.address, "Address copied."); } }));
+      await refreshMe();
+      drawWallet();
+      status.textContent = state.me
+        ? (state.me.eligible ? "Verified. You can vouch." : "Not verified yet.")
+        : "Could not read your status from the chain.";
+    }
+  }
+
+  // ----------------------------------------------------------------- router
+
+  function route() {
+    var token = ++renderToken;
+    var hash = location.hash.replace(/^#/, "") || "/";
+    var m;
+    document.querySelectorAll("nav a").forEach(function (a) { a.removeAttribute("aria-current"); });
+    function mark(name) {
+      var a = document.querySelector('nav a[data-nav="' + name + '"]');
+      if (a) a.setAttribute("aria-current", "page");
+    }
+    if (hash === "/new") { mark("new"); viewNew(); }
+    else if (hash === "/verify") { mark("verify"); viewVerify(); }
+    else if ((m = hash.match(/^\/post\/(\d+)$/))) { viewPost(parseInt(m[1], 10), token); }
+    else { mark("home"); viewHome(token); }
+    window.scrollTo(0, 0);
+  }
+
+  // ------------------------------------------------------------------- boot
+
+  function boot() {
+    document.getElementById("foot").textContent =
+      "Realm: " + C.realm + ". Chain: " + C.chainId + ". The site only reads the chain. Money moves only when you confirm in your wallet.";
+    try { state.address = localStorage.getItem("vp_addr") || ""; } catch (e) { state.address = ""; }
+    drawWallet();
+    if (state.address) refreshMe().then(drawWallet);
+    window.addEventListener("hashchange", route);
+    route();
+  }
+
+  boot();
+})();
