@@ -9,7 +9,7 @@ Someone posts a need with proof. Donors lock GNOT on that post and choose how ma
 | | |
 |---|---|
 | Realm (Onyx testnet, chain ID `onyx-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool` |
-| Website | https://pool3-blue.vercel.app |
+| Website | https://blupool.vercel.app |
 | Demo video | _add link_ |
 | Source | _add link_ |
 
