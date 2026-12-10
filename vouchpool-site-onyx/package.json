@@ -2,8 +2,5 @@
   "name": "vouchpool-site",
   "private": true,
   "version": "1.0.0",
-  "description": "Vouch Pool website and verifier function",
-  "dependencies": {
-    "@gnolang/gno-js-client": "4.1.0"
-  }
+  "description": "Vouch Pool website and verifier function. The Gno client is bundled in api/_gno.js, so nothing is installed at build time."
 }
