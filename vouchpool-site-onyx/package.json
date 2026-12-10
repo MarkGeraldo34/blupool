@@ -1,0 +1,9 @@
+{
+  "name": "vouchpool-site",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Vouch Pool website and verifier function",
+  "dependencies": {
+    "@gnolang/gno-js-client": "4.1.0"
+  }
+}
