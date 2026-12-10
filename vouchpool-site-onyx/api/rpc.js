@@ -1,8 +1,9 @@
 // Vercel function: forwards read-only queries from the site to a Gno RPC node.
 // Set the RPC_URL environment variable in the Vercel project to change the node.
-// Only read methods are allowed, so this cannot be used to send transactions.
+// Only queries and the broadcasting of already-signed transactions are allowed.
+// Keys never reach this function; the browser signs.
 
-const ALLOWED = new Set(["abci_query", "status"]);
+const ALLOWED = new Set(["abci_query", "status", "broadcast_tx_sync", "broadcast_tx_commit"]);
 const DEFAULT_RPC = "https://rpc.latest.testnets.gno.land:443";
 
 module.exports = async (req, res) => {
@@ -23,7 +24,7 @@ module.exports = async (req, res) => {
     }
   }
   if (!body || !ALLOWED.has(body.method)) {
-    res.status(403).send(JSON.stringify({ error: { message: "Only read queries are allowed." } }));
+    res.status(403).send(JSON.stringify({ error: { message: "This method is not allowed." } }));
     return;
   }
 
