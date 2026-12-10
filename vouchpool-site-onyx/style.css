@@ -184,3 +184,8 @@ footer { max-width: 1080px; margin: 0 auto; padding: 24px 16px 40px; color: var(
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.phrase { font-family: ui-monospace, Menlo, Consolas, monospace; word-spacing: .35em; line-height: 1.8; padding: .8rem 1rem; border: 1px dashed currentColor; border-radius: 6px; overflow-wrap: anywhere; user-select: all; }
+#wallet a.who { text-decoration: none; color: inherit; display: flex; flex-direction: column; align-items: flex-end; }
+.panel .muted { overflow-wrap: anywhere; }
+.panel .btn + .btn, .panel .btn + a.btn, .panel a.btn + .btn { margin-left: .5rem; margin-top: .4rem; }
