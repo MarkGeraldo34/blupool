@@ -4,7 +4,7 @@ window.VOUCHPOOL_CONFIG = {
 
   // The realm's path on chain. Locally this is gno.land/r/dev/vouchpool.
   // On the testnet use the path you deployed, e.g. gno.land/r/g1youraddress/vouchpool
-  realm: "gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool",
+  realm: "gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool2",
 
   // Chain ID shown in commands and checked against the wallet's network.
   // Local gnodev uses "dev". For the testnet, use the current chain ID from
