@@ -4,7 +4,7 @@
   var C = window.VOUCHPOOL_CONFIG;
   var UG = 1000000; // ugnot per GNOT
   var app = document.getElementById("app");
-  var state = { address: "", me: null };
+  var state = { address: "", me: null, mode: "", balance: null, fresh: "" };
   var renderToken = 0;
 
   // ---------------------------------------------------------------- helpers
@@ -106,12 +106,67 @@
   }
 
   // ----------------------------------------------------------------- wallet
+  // Two ways to sign in:
+  //  "adena": the Adena browser extension holds the key.
+  //  "local": a key made in this page. Its 24-word phrase is kept in this
+  //           browser's storage on this device, and the site signs for it.
 
-  function walletReady() { return !!window.adena; }
+  var KEY_STORE = "vp_phrase";
+  var MODE_STORE = "vp_mode";
+  var lib = null;       // the Gno client bundle, loaded only when needed
+  var localWallet = null;
 
-  async function connect() {
-    if (!walletReady()) {
-      toast("No wallet found. Install the Adena wallet extension, then reload this page.", true);
+  function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function stored(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+
+  function adenaReady() { return !!window.adena; }
+
+  function loadLib() {
+    if (window.GnoClient) { lib = window.GnoClient; return Promise.resolve(lib); }
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = "gnoclient.js";
+      s.onload = function () { lib = window.GnoClient; lib ? resolve(lib) : reject(new Error("The signing code did not start.")); };
+      s.onerror = function () { reject(new Error("Could not load the signing code. Check your connection and try again.")); };
+      document.head.appendChild(s);
+    });
+  }
+
+  async function openLocal(phrase) {
+    await loadLib();
+    var w = await lib.GnoWallet.fromMnemonic(phrase);
+    w.connect(await lib.GnoJSONRPCProvider.create(location.origin + C.proxyPath));
+    localWallet = w;
+    return w;
+  }
+
+  async function createLocal() {
+    await loadLib();
+    var phrase = lib.newMnemonic();
+    var w = await openLocal(phrase);
+    store(KEY_STORE, phrase);
+    store(MODE_STORE, "local");
+    state.mode = "local";
+    state.address = await w.getAddress();
+    state.fresh = phrase; // shown once on the account page
+    await refreshMe();
+  }
+
+  async function restoreLocal(phrase) {
+    phrase = String(phrase || "").trim().toLowerCase().replace(/\s+/g, " ");
+    await loadLib();
+    if (!lib.validMnemonic(phrase)) throw new Error("That is not a valid 24-word phrase. Check the spelling and the word order.");
+    var w = await openLocal(phrase);
+    store(KEY_STORE, phrase);
+    store(MODE_STORE, "local");
+    state.mode = "local";
+    state.address = await w.getAddress();
+    await refreshMe();
+  }
+
+  async function connectAdena() {
+    if (!adenaReady()) {
+      toast("No Adena wallet found. Install the extension and reload, or create an account here instead.", true);
       return;
     }
     try {
@@ -119,8 +174,9 @@
       var acc = await window.adena.GetAccount();
       var addr = acc && ((acc.data && acc.data.address) || acc.address);
       if (!addr) throw new Error("The wallet did not return an address.");
+      state.mode = "adena";
       state.address = addr;
-      try { localStorage.setItem("vp_addr", addr); } catch (e) {}
+      store(MODE_STORE, "adena");
       await refreshMe();
       toast("Wallet connected.");
     } catch (e) {
@@ -130,12 +186,37 @@
     route();
   }
 
-  function disconnect() {
-    state.address = "";
-    state.me = null;
-    try { localStorage.removeItem("vp_addr"); } catch (e) {}
+  function signOut() {
+    state.address = ""; state.me = null; state.mode = ""; state.balance = null; localWallet = null; state.fresh = "";
+    store(MODE_STORE, null);
     drawWallet();
     route();
+  }
+
+  function forgetKey() {
+    store(KEY_STORE, null);
+    signOut();
+  }
+
+  // On page load: pick up where this browser left off.
+  async function resume() {
+    var mode = stored(MODE_STORE);
+    var phrase = stored(KEY_STORE);
+    if (mode === "local" && phrase) {
+      try {
+        var w = await openLocal(phrase);
+        state.mode = "local";
+        state.address = await w.getAddress();
+        await refreshMe();
+        refreshBalance();
+      } catch (e) { /* stay signed out; the account page explains */ }
+    }
+  }
+
+  async function refreshBalance() {
+    if (state.mode !== "local" || !localWallet) { state.balance = null; return; }
+    try { state.balance = await localWallet.getBalance("ugnot"); } catch (e) { state.balance = null; }
+    drawWallet();
   }
 
   async function refreshMe() {
@@ -148,15 +229,16 @@
     var box = document.getElementById("wallet");
     box.textContent = "";
     if (!state.address) {
-      box.appendChild(h("button", { class: "btn small", type: "button", onclick: connect, text: "Connect wallet" }));
+      box.appendChild(h("a", { class: "btn small", href: "#/account", text: "Sign in" }));
       return;
     }
-    var pts = state.me ? plural(state.me.points, "point", "points") : "";
-    box.appendChild(h("div", { class: "who" }, [
+    var bits = [];
+    if (state.me) bits.push(plural(state.me.points, "point", "points"));
+    if (state.balance !== null && state.balance !== undefined) bits.push(gnot(state.balance));
+    box.appendChild(h("a", { class: "who", href: "#/account" }, [
       h("strong", { text: short(state.address) }),
-      h("span", { class: "muted", text: pts })
+      h("span", { class: "muted", text: bits.join(" · ") })
     ]));
-    box.appendChild(h("button", { class: "btn small ghost", type: "button", onclick: disconnect, text: "Disconnect" }));
   }
 
   function gnokeyCommand(func, args, sendUg) {
@@ -169,8 +251,34 @@
   }
 
   async function callRealm(func, args, sendUg) {
-    if (!walletReady()) throw new Error("No wallet found. Install the Adena wallet extension, or use the gnokey command instead.");
-    if (!state.address) throw new Error("Connect your wallet first.");
+    if (!state.address) throw new Error("Sign in first.");
+    if (state.mode === "local") {
+      if (!localWallet) throw new Error("Your key is not loaded. Open the Account page.");
+      var funds = sendUg ? new Map([["ugnot", Number(sendUg)]]) : undefined;
+      var res;
+      try {
+        res = await localWallet.callMethod(
+          C.realm, func, args.map(String), lib.TransactionEndpoint.BROADCAST_TX_COMMIT,
+          funds, undefined, { gas_wanted: BigInt(C.gasWanted), gas_fee: C.gasFee + "ugnot" }
+        );
+      } catch (e) {
+        var m = String((e && e.message) || e);
+        if (/insufficient|not exist|unknown address|account/i.test(m)) {
+          throw new Error("This account has no GNOT yet. Open the Account page and get free testnet GNOT, then try again.");
+        }
+        throw new Error(m);
+      }
+      var bad = (res.check_tx && res.check_tx.ResponseBase && res.check_tx.ResponseBase.Error) ||
+                (res.deliver_tx && res.deliver_tx.ResponseBase && res.deliver_tx.ResponseBase.Error);
+      if (bad) {
+        var log = (res.deliver_tx && res.deliver_tx.ResponseBase && res.deliver_tx.ResponseBase.Log) ||
+                  (res.check_tx && res.check_tx.ResponseBase && res.check_tx.ResponseBase.Log) || "";
+        throw new Error(cleanLog(log) || "The chain rejected the transaction.");
+      }
+      refreshBalance();
+      return res;
+    }
+    if (!adenaReady()) throw new Error("No wallet found. Sign in on the Account page.");
     var message = {
       type: "/vm.m_call",
       value: {
@@ -181,11 +289,17 @@
         args: args.map(String)
       }
     };
-    var res = await window.adena.DoContract({ messages: [message], gasFee: C.gasFee, gasWanted: C.gasWanted });
-    if (res && res.status && res.status !== "success") {
-      throw new Error(res.message || "The wallet reported that the transaction failed.");
+    var out = await window.adena.DoContract({ messages: [message], gasFee: C.gasFee, gasWanted: C.gasWanted });
+    if (out && out.status && out.status !== "success") {
+      throw new Error(out.message || "The wallet reported that the transaction failed.");
     }
-    return res;
+    return out;
+  }
+
+  // Realm panics come back wrapped in stack text. Keep the part a person can read.
+  function cleanLog(log) {
+    var m = /panic:\s*([^\n]+)/i.exec(log) || /Error:\s*([^\n]+)/i.exec(log);
+    return (m ? m[1] : String(log).split("\n")[0]).slice(0, 240);
   }
 
   // One button that sends a transaction, plus a fallback that copies the gnokey command.
@@ -205,7 +319,7 @@
     async function go(a) {
       btn.disabled = true;
       note.className = "form-note";
-      note.textContent = "Waiting for your wallet to confirm…";
+      note.textContent = (state.mode === "local" ? "Sending to the chain…" : "Waiting for your wallet to confirm…");
       try {
         await callRealm(func, a, sendUg);
         note.textContent = "";
@@ -431,9 +545,9 @@
     var vouchPanel = h("section", { class: "panel", "aria-labelledby": "vouch-h" }, [h("h2", { id: "vouch-h", text: "Vouch for this need" })]);
     var reason = "";
     if (p.closed) reason = "This post is closed.";
-    else if (!me) reason = "Connect your wallet to vouch.";
+    else if (!me) reason = "Sign in to vouch.";
     else if (isAuthor) reason = "You cannot vouch for your own post.";
-    else if (!eligible) reason = "This wallet is not verified as a voucher yet.";
+    else if (!eligible) reason = "This account is not verified as a voucher yet.";
     else if (already) reason = "You have already vouched for this post.";
     vouchPanel.appendChild(h("p", { text: "A vouch says you looked at the proof and believe this need is real. Vouches cannot be taken back." }));
     if (me && !eligible && !isAuthor) vouchPanel.appendChild(h("p", {}, [h("a", { href: "#/verify", text: "See how to become a voucher" })]));
@@ -442,7 +556,7 @@
 
     // Give
     var givePanel = h("section", { class: "panel", "aria-labelledby": "give-h" }, [h("h2", { id: "give-h", text: "Put money on this need" })]);
-    var giveReason = p.closed ? "This post is closed." : isAuthor ? "You cannot fund your own post." : !me ? "Connect your wallet to give." : "";
+    var giveReason = p.closed ? "This post is closed." : isAuthor ? "You cannot fund your own post." : !me ? "Sign in to give." : "";
     givePanel.appendChild(h("p", { text: "Your money is locked here. It goes to the author when the post reaches your vouch count within 7 days. If it does not, you can take it back." }));
     var amt = h("input", { id: "amt", type: "number", min: "1", step: "0.1", value: "1", inputmode: "decimal" });
     var thr = h("input", { id: "thr", type: "number", min: String(p.vouches + 1), max: "100", step: "1", value: String(Math.max(p.vouches + 1, 3)), inputmode: "numeric" });
@@ -478,7 +592,7 @@
     var title = h("input", { id: "t", type: "text", maxlength: "120", autocomplete: "off" });
     var body = h("textarea", { id: "b", maxlength: "2000" });
     var proof = h("input", { id: "p", type: "text", maxlength: "500", autocomplete: "off", placeholder: "https://…" });
-    var reason = !state.address ? "Connect your wallet to post." : "";
+    var reason = !state.address ? "Sign in to post." : "";
     app.appendChild(h("div", { class: "page" }, [
       h("h1", { text: "Post a need" }),
       h("p", { class: "lead", text: "Say what you need, why, and show proof. Donors and vouchers will read this before they act." }),
@@ -496,15 +610,105 @@
     ]));
   }
 
+  function viewAccount() {
+    app.textContent = "";
+    var page = h("div", { class: "page" }, [h("h1", { text: "Your account" })]);
+    app.appendChild(page);
+
+    function fail(el, e) { el.className = "form-note bad"; el.textContent = (e && e.message) || "That did not work."; }
+
+    if (!state.address) {
+      var note = h("p", { class: "form-note", "aria-live": "polite" });
+      page.appendChild(h("p", { class: "lead", text: "You need an account to post, give or vouch. Making one here takes a few seconds and needs no extension." }));
+      var make = h("button", { class: "btn", type: "button", text: "Create an account here" });
+      make.addEventListener("click", async function () {
+        make.disabled = true; note.className = "form-note"; note.textContent = "Making your key…";
+        try { await createLocal(); drawWallet(); refreshBalance(); viewAccount(); }
+        catch (e) { fail(note, e); make.disabled = false; }
+      });
+      page.appendChild(h("section", { class: "panel" }, [
+        h("h2", { text: "New here" }),
+        h("p", { text: "The site makes a key on this device. Its 24-word phrase stays in this browser. Anyone with the phrase controls the account, so this is for small testnet amounts only." }),
+        make, note
+      ]));
+
+      var phrase = h("textarea", { id: "ph", rows: "3", autocomplete: "off", spellcheck: "false" });
+      var rnote = h("p", { class: "form-note", "aria-live": "polite" });
+      var rbtn = h("button", { class: "btn", type: "button", text: "Restore account" });
+      rbtn.addEventListener("click", async function () {
+        rbtn.disabled = true; rnote.className = "form-note"; rnote.textContent = "Checking the phrase…";
+        try { await restoreLocal(phrase.value); phrase.value = ""; drawWallet(); refreshBalance(); viewAccount(); }
+        catch (e) { fail(rnote, e); rbtn.disabled = false; }
+      });
+      page.appendChild(h("section", { class: "panel" }, [
+        h("h2", { text: "Already have a phrase" }),
+        h("div", { class: "field" }, [h("label", { for: "ph", text: "Your 24 words" }), phrase, h("p", { class: "hint", text: "Stays in this browser. Nothing is sent anywhere." })]),
+        rbtn, rnote
+      ]));
+
+      if (adenaReady()) {
+        page.appendChild(h("section", { class: "panel" }, [
+          h("h2", { text: "Use the Adena wallet" }),
+          h("p", { text: "Adena was found in this browser. It keeps the key and asks you to confirm each action." }),
+          h("button", { class: "btn", type: "button", text: "Connect Adena", onclick: async function () { await connectAdena(); if (state.address) viewAccount(); } })
+        ]));
+      }
+      return;
+    }
+
+    page.appendChild(h("p", { class: "lead", text: state.mode === "local" ? "Your key lives in this browser." : "Signed in with the Adena wallet." }));
+    var info = h("section", { class: "panel" }, [
+      h("h2", { text: "Address" }),
+      h("p", { class: "muted", text: state.address }),
+      h("button", { class: "btn small ghost", type: "button", text: "Copy address", onclick: function () { copy(state.address, "Address copied."); } })
+    ]);
+    page.appendChild(info);
+
+    if (state.mode === "local") {
+      if (state.fresh) {
+        page.appendChild(h("section", { class: "panel" }, [
+          h("h2", { text: "Save your phrase now" }),
+          h("p", { text: "These 24 words are the only way to get this account back on another device or after clearing your browser. Write them down and keep them private." }),
+          h("p", { class: "phrase", text: state.fresh }),
+          h("button", { class: "btn small ghost", type: "button", text: "Copy phrase", onclick: function () { copy(state.fresh, "Phrase copied. Paste it somewhere safe."); } }),
+          h("button", { class: "btn small ghost", type: "button", text: "I saved it", onclick: function () { state.fresh = ""; viewAccount(); } })
+        ]));
+      }
+      var bal = h("p", { text: state.balance === null || state.balance === undefined ? "Balance unknown." : "Balance: " + gnot(state.balance) });
+      page.appendChild(h("section", { class: "panel" }, [
+        h("h2", { text: "Fund it" }),
+        bal,
+        h("p", { text: "Every action costs a small fee, about 1 GNOT. Copy your address, then ask the testnet faucet for free test GNOT." }),
+        h("a", { class: "btn small", href: C.faucetUrl || "https://faucet.gno.land", target: "_blank", rel: "noopener noreferrer", text: "Open the faucet" }),
+        h("button", { class: "btn small ghost", type: "button", text: "Refresh balance", onclick: async function () { await refreshBalance(); viewAccount(); } })
+      ]));
+      page.appendChild(h("section", { class: "panel" }, [
+        h("h2", { text: "Backup and removal" }),
+        h("button", { class: "btn small ghost", type: "button", text: "Show my phrase", onclick: function () {
+          var p = stored(KEY_STORE);
+          var out = this.parentNode.querySelector(".phrase");
+          if (out) { out.remove(); this.textContent = "Show my phrase"; return; }
+          this.parentNode.appendChild(h("p", { class: "phrase", text: p || "No phrase found." }));
+          this.textContent = "Hide my phrase";
+        } }),
+        h("button", { class: "btn small ghost", type: "button", text: "Remove this key from this device", onclick: function () {
+          if (confirm("This deletes the key from this browser. Without your 24 words you cannot get the account back. Continue?")) forgetKey();
+        } })
+      ]));
+    } else {
+      page.appendChild(h("p", {}, [h("button", { class: "btn small ghost", type: "button", text: "Sign out", onclick: signOut })]));
+    }
+  }
+
   async function viewVerify() {
     app.textContent = "";
-    var status = h("p", { class: "muted", text: state.address ? "Checking your status…" : "Connect your wallet to see your status." });
+    var status = h("p", { class: "muted", text: state.address ? "Checking your status…" : "Sign in to see your status." });
     var page = h("div", { class: "page" }, [
       h("h1", { text: "Become a voucher" }),
       h("p", { class: "lead", text: "Only verified members can vouch. This keeps fake posts from vouching for themselves." }),
       h("p", { text: "Verification happens off the chain, because the chain cannot see Telegram. The rule is a Telegram account that is at least 4 years old." }),
       h("ol", {}, [
-        h("li", { text: "Connect your wallet and copy your address below." }),
+        h("li", { text: "Sign in and copy your address below." }),
         h("li", { text: "Send that address to the verifier on Telegram." }),
         h("li", { text: "The verifier checks your account and, if it qualifies, marks your address on the chain." }),
         h("li", { text: "Come back here. Your status below changes to verified." })
@@ -545,6 +749,7 @@
       if (a) a.setAttribute("aria-current", "page");
     }
     if (hash === "/new") { mark("new"); viewNew(); }
+    else if (hash === "/account") { viewAccount(); }
     else if (hash === "/verify") { mark("verify"); viewVerify(); }
     else if ((m = hash.match(/^\/post\/(\d+)$/))) { viewPost(parseInt(m[1], 10), token); }
     else { mark("home"); viewHome(token); }
@@ -555,10 +760,9 @@
 
   function boot() {
     document.getElementById("foot").textContent =
-      "Realm: " + C.realm + ". Chain: " + C.chainId + ". The site only reads the chain. Money moves only when you confirm in your wallet.";
-    try { state.address = localStorage.getItem("vp_addr") || ""; } catch (e) { state.address = ""; }
+      "Realm: " + C.realm + ". Chain: " + C.chainId + ". Your key signs actions on this device. The site never holds your money.";
     drawWallet();
-    if (state.address) refreshMe().then(drawWallet);
+    resume().then(function () { drawWallet(); route(); });
     window.addEventListener("hashchange", route);
     route();
   }
