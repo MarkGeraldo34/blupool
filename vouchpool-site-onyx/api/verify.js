@@ -28,7 +28,7 @@ function chainError(res) {
 }
 
 async function openVerifier(env) {
-  const { GnoWallet, GnoJSONRPCProvider } = require("@gnolang/gno-js-client");
+  const { GnoWallet, GnoJSONRPCProvider } = require("./_gno.js");
   const wallet = await GnoWallet.fromMnemonic(env.VERIFIER_MNEMONIC);
   wallet.connect(await GnoJSONRPCProvider.create(env.RPC_URL || DEFAULT_RPC));
   return wallet;
