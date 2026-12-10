@@ -618,11 +618,12 @@
     function fail(el, e) { el.className = "form-note bad"; el.textContent = (e && e.message) || "That did not work."; }
 
     if (!state.address) {
+      loadLib().catch(function () {}); // start downloading the signing code now
       var note = h("p", { class: "form-note", "aria-live": "polite" });
       page.appendChild(h("p", { class: "lead", text: "You need an account to post, give or vouch. Making one here takes a few seconds and needs no extension." }));
       var make = h("button", { class: "btn", type: "button", text: "Create an account here" });
       make.addEventListener("click", async function () {
-        make.disabled = true; note.className = "form-note"; note.textContent = "Making your key…";
+        make.disabled = true; note.className = "form-note"; note.textContent = "Making your key. This can take a few seconds…";
         try { await createLocal(); drawWallet(); refreshBalance(); viewAccount(); }
         catch (e) { fail(note, e); make.disabled = false; }
       });
@@ -636,7 +637,7 @@
       var rnote = h("p", { class: "form-note", "aria-live": "polite" });
       var rbtn = h("button", { class: "btn", type: "button", text: "Restore account" });
       rbtn.addEventListener("click", async function () {
-        rbtn.disabled = true; rnote.className = "form-note"; rnote.textContent = "Checking the phrase…";
+        rbtn.disabled = true; rnote.className = "form-note"; rnote.textContent = "Working on it. This can take 10 to 20 seconds on a phone. Please wait…";
         try { await restoreLocal(phrase.value); phrase.value = ""; drawWallet(); refreshBalance(); viewAccount(); }
         catch (e) { fail(rnote, e); rbtn.disabled = false; }
       });
