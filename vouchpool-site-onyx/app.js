@@ -722,7 +722,7 @@
         return;
       }
       note.className = "form-note bad";
-      note.textContent = out.message || out.error || "Verification did not go through.";
+      note.textContent = (out.message || out.error || "Verification did not go through.") + (out.detail ? " [" + out.detail + "]" : "");
       btn.disabled = false;
     } catch (e) {
       note.className = "form-note bad";
