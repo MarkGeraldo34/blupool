@@ -135,9 +135,18 @@
   async function openLocal(phrase) {
     await loadLib();
     var w = await lib.GnoWallet.fromMnemonic(phrase);
-    w.connect(await lib.GnoJSONRPCProvider.create(location.origin + C.proxyPath));
     localWallet = w;
+    providerReady = false;
     return w;
+  }
+
+  // The chain connection is made only when something needs it, so signing in
+  // is instant and works before any network call.
+  var providerReady = false;
+  async function ensureProvider() {
+    if (providerReady || !localWallet) return;
+    localWallet.connect(await lib.GnoJSONRPCProvider.create(location.origin + C.proxyPath));
+    providerReady = true;
   }
 
   async function createLocal() {
@@ -149,7 +158,7 @@
     state.mode = "local";
     state.address = await w.getAddress();
     state.fresh = phrase; // shown once on the account page
-    await refreshMe();
+    refreshMe().then(drawWallet);
   }
 
   async function restoreLocal(phrase) {
@@ -161,7 +170,7 @@
     store(MODE_STORE, "local");
     state.mode = "local";
     state.address = await w.getAddress();
-    await refreshMe();
+    refreshMe().then(drawWallet);
   }
 
   async function connectAdena() {
@@ -207,7 +216,7 @@
         var w = await openLocal(phrase);
         state.mode = "local";
         state.address = await w.getAddress();
-        await refreshMe();
+        refreshMe().then(drawWallet);
         refreshBalance();
       } catch (e) { /* stay signed out; the account page explains */ }
     }
@@ -215,7 +224,7 @@
 
   async function refreshBalance() {
     if (state.mode !== "local" || !localWallet) { state.balance = null; return; }
-    try { state.balance = await localWallet.getBalance("ugnot"); } catch (e) { state.balance = null; }
+    try { await ensureProvider(); state.balance = await localWallet.getBalance("ugnot"); } catch (e) { state.balance = null; }
     drawWallet();
   }
 
@@ -254,6 +263,7 @@
     if (!state.address) throw new Error("Sign in first.");
     if (state.mode === "local") {
       if (!localWallet) throw new Error("Your key is not loaded. Open the Account page.");
+      await ensureProvider();
       var funds = sendUg ? new Map([["ugnot", Number(sendUg)]]) : undefined;
       var res;
       try {
