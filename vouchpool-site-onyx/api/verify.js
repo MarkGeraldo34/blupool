@@ -88,7 +88,11 @@ async function handle(req, res, env, deps) {
     }
     return send(res, 200, { verified: true, funded });
   } catch (e) {
-    return send(res, 502, { error: "Could not reach the chain. Try again in a moment." });
+    console.error("verify failed:", e && e.stack ? e.stack : e);
+    const out = { error: "Could not reach the chain. Try again in a moment." };
+    // Set VERIFY_DEBUG=1 in Vercel while setting up to see the real reason. Remove it afterwards.
+    if (env.VERIFY_DEBUG === "1") out.detail = String((e && e.message) || e).slice(0, 200);
+    return send(res, 502, out);
   }
 }
 
