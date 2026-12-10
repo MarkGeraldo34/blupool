@@ -18,6 +18,9 @@ window.VOUCHPOOL_CONFIG = {
   // Reads go through the site's own /api/rpc endpoint.
   proxyPath: "/api/rpc",
 
+  // Verifier function (checks the Telegram identity and marks the address on chain).
+  verifyPath: "/api/verify",
+
   // Transaction fee settings sent to the wallet. If the wallet says the fee is
   // too low, raise gasFee. Units are ugnot.
   gasFee: 1000000,
