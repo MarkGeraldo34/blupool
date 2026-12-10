@@ -4,7 +4,7 @@
 // Keys never reach this function; the browser signs.
 
 const ALLOWED = new Set(["abci_query", "status", "broadcast_tx_sync", "broadcast_tx_commit"]);
-const DEFAULT_RPC = "https://rpc.latest.testnets.gno.land:443";
+const DEFAULT_RPC = "https://rpc.onyx.testnets.gno.land:443";
 
 module.exports = async (req, res) => {
   res.setHeader("Content-Type", "application/json");
@@ -36,8 +36,19 @@ module.exports = async (req, res) => {
       body: JSON.stringify(body),
     });
     const text = await upstream.text();
+    try {
+      JSON.parse(text);
+    } catch (e) {
+      // The node (or a wrong RPC_URL) answered with something that is not JSON.
+      console.error("rpc: non-JSON reply", upstream.status, text.slice(0, 200));
+      const hint = process.env.VERIFY_DEBUG === "1" ? " [HTTP " + upstream.status + " from " + target + ": " + text.slice(0, 80).replace(/\s+/g, " ") + "]" : "";
+      res.status(502).send(JSON.stringify({ error: { message: "The chain node sent back something unreadable." + hint } }));
+      return;
+    }
     res.status(upstream.status).send(text);
   } catch (e) {
-    res.status(502).send(JSON.stringify({ error: { message: "Could not reach the chain node." } }));
+    console.error("rpc: fetch failed", e && e.message);
+    const hint = process.env.VERIFY_DEBUG === "1" ? " [" + String((e && e.message) || e).slice(0, 120) + "]" : "";
+    res.status(502).send(JSON.stringify({ error: { message: "Could not reach the chain node." + hint } }));
   }
 };
