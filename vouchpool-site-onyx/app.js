@@ -700,40 +700,76 @@
     }
   }
 
+  function inTelegram() {
+    var w = window.Telegram && window.Telegram.WebApp;
+    return !!(w && w.initData);
+  }
+
+  async function verifyWithTelegram(btn, note) {
+    var w = window.Telegram.WebApp;
+    btn.disabled = true; note.className = "form-note"; note.textContent = "Checking with Telegram…";
+    try {
+      var res = await fetch(C.verifyPath || "/api/verify", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ initData: w.initData, address: state.address })
+      });
+      var out = await res.json().catch(function () { return {}; });
+      if (out.verified) {
+        note.textContent = "You are verified. You can vouch now." + (out.funded ? " A little GNOT was added for fees." : "");
+        await new Promise(function (r) { setTimeout(r, 2500); });
+        await refreshMe(); refreshBalance(); viewVerify();
+        return;
+      }
+      note.className = "form-note bad";
+      note.textContent = out.message || out.error || "Verification did not go through.";
+      btn.disabled = false;
+    } catch (e) {
+      note.className = "form-note bad";
+      note.textContent = "Could not reach the verifier. Try again in a moment.";
+      btn.disabled = false;
+    }
+  }
+
   async function viewVerify() {
     app.textContent = "";
     var status = h("p", { class: "muted", text: state.address ? "Checking your status…" : "Sign in to see your status." });
     var page = h("div", { class: "page" }, [
       h("h1", { text: "Become a voucher" }),
       h("p", { class: "lead", text: "Only verified members can vouch. This keeps fake posts from vouching for themselves." }),
-      h("p", { text: "Verification happens off the chain, because the chain cannot see Telegram. The rule is a Telegram account that is at least 4 years old." }),
+      h("p", { text: "You need a Telegram account that is at least 4 years old. One Telegram account can verify one address, so nobody can vouch twice with spare accounts." }),
       h("ol", {}, [
-        h("li", { text: "Sign in and copy your address below." }),
-        h("li", { text: "Send that address to the verifier on Telegram." }),
-        h("li", { text: "The verifier checks your account and, if it qualifies, marks your address on the chain." }),
-        h("li", { text: "Come back here. Your status below changes to verified." })
+        h("li", { text: "Open this site from our Telegram bot." }),
+        h("li", { text: "Create an account here, or sign in to the one you have." }),
+        h("li", { text: "Tap Verify with Telegram." }),
+        h("li", { text: "Your status below changes to verified." })
       ]),
-      h("p", { class: "hint", text: "Telegram does not publish account creation dates, so the verifier can only estimate age. The verifier is a trusted party for this one step. Everything else is enforced by the realm. Only a yes or no is stored on the chain, never your Telegram name." }),
-      h("div", { class: "panel" }, [
-        h("h2", { text: "Your status" }),
-        status
-      ])
+      h("p", { class: "hint", text: "Telegram does not publish account creation dates, so the age check is an estimate based on your account number. The chain stores only a scrambled code of your Telegram ID, never your name or number." }),
+      h("div", { class: "panel" }, [h("h2", { text: "Your status" }), status])
     ]);
     app.appendChild(page);
     var panel = page.querySelector(".panel");
-    if (C.verifierUrl) {
-      panel.appendChild(h("p", {}, [h("a", { class: "btn", href: C.verifierUrl, target: "_blank", rel: "noopener noreferrer", text: "Open the verifier on Telegram" })]));
-    } else {
-      panel.appendChild(h("p", { class: "hint", text: "The verifier link has not been set up yet." }));
+
+    if (!state.address) {
+      panel.appendChild(h("p", {}, [h("a", { class: "btn", href: "#/account", text: "Sign in or create an account" })]));
+      return;
     }
-    if (state.address) {
-      panel.appendChild(h("p", { class: "muted", text: state.address }));
-      panel.appendChild(h("button", { class: "btn small ghost", type: "button", text: "Copy my address", onclick: function () { copy(state.address, "Address copied."); } }));
-      await refreshMe();
-      drawWallet();
-      status.textContent = state.me
-        ? (state.me.eligible ? "Verified. You can vouch." : "Not verified yet.")
-        : "Could not read your status from the chain.";
+    panel.appendChild(h("p", { class: "muted", text: state.address }));
+    await refreshMe();
+    drawWallet();
+    var verified = !!(state.me && state.me.eligible);
+    status.textContent = state.me ? (verified ? "Verified. You can vouch." : "Not verified yet.") : "Could not read your status from the chain.";
+    if (verified) return;
+
+    if (inTelegram()) {
+      var note = h("p", { class: "form-note", "aria-live": "polite" });
+      var btn = h("button", { class: "btn", type: "button", text: "Verify with Telegram" });
+      btn.addEventListener("click", function () { verifyWithTelegram(btn, note); });
+      panel.appendChild(h("div", { class: "action" }, [btn, note]));
+    } else if (C.verifierUrl) {
+      panel.appendChild(h("p", { text: "Verification happens inside Telegram. Open the bot, then come back to this page from there." }));
+      panel.appendChild(h("p", {}, [h("a", { class: "btn", href: C.verifierUrl, target: "_blank", rel: "noopener noreferrer", text: "Open the bot in Telegram" })]));
+    } else {
+      panel.appendChild(h("p", { class: "hint", text: "The Telegram bot has not been set up yet." }));
     }
   }
 
