@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Vouch Pool</title>
+  <rect width="64" height="64" rx="15" fill="#243071"/>
+  <path d="M32 7 57 32 32 57 7 32z" fill="#e3a81c"/>
+  <path d="M19.5 32h25M25 23.5h14M25 40.5h14" stroke="#243071" stroke-width="5" stroke-linecap="round" fill="none"/>
+</svg>
