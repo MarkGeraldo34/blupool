@@ -352,6 +352,33 @@
     return h("div", { class: "action" }, [h("div", { class: "action-buttons" }, [btn, cmd]), note]);
   }
 
+  // ------------------------------------------------------------ share links
+
+  function postLink(id) { return location.origin + location.pathname + "#/post/" + id; }
+
+  // Opens the post inside Telegram's Mini App when a bot link is configured.
+  function telegramPostLink(id) {
+    var base = (C.verifierUrl || "").replace(/\/+$/, "");
+    return base ? base + "?startapp=post_" + id : "";
+  }
+
+  function sharePanel(post) {
+    var web = postLink(post.id);
+    var tg = telegramPostLink(post.id);
+    var text = "Please look at this need on Blupool: " + post.title;
+    var row = h("div", { class: "share-row" }, [
+      h("button", { class: "btn small ghost", type: "button", text: "Copy link", onclick: function () { copy(web, "Link copied."); } })
+    ]);
+    if (navigator.share) {
+      row.appendChild(h("button", { class: "btn small ghost", type: "button", text: "Share…", onclick: function () {
+        navigator.share({ title: post.title, text: text, url: tg || web }).catch(function () {});
+      } }));
+    }
+    row.appendChild(h("a", { class: "btn small ghost", target: "_blank", rel: "noopener noreferrer",
+      href: "https://t.me/share/url?url=" + encodeURIComponent(tg || web) + "&text=" + encodeURIComponent(text), text: "Send on Telegram" }));
+    return h("div", { class: "share" }, [h("p", { class: "hint", text: "Share this need so people can vouch or give." }), row]);
+  }
+
   // ----------------------------------------------------------------- ladder
 
   // Each deposit is a rung, ordered by the vouch count that releases it.
@@ -486,20 +513,60 @@
         ]));
         return;
       }
-      var ul = h("ul", { class: "feed" });
-      data.posts.forEach(function (p) {
-        ul.appendChild(h("li", {}, [
-          h("a", { class: "need", href: "#/post/" + p.id }, [
-            h("span", { class: "need-title", text: p.title }),
-            h("span", { class: "need-count" }, [h("strong", { text: String(p.vouches) }), h("span", { text: p.vouches === 1 ? "vouch" : "vouches" })]),
-            h("span", { class: "need-meta" }, [
-              short(p.author) + ", " + ago(p.created, data.now),
-              p.closed ? h("span", { class: "chip", text: "Closed" }) : h("span", { class: "chip open", text: plural(p.live, "deposit", "deposits") + " waiting" })
+      var filter = "all", query = "";
+      var list = h("div", {});
+      var search = h("input", { id: "q", type: "search", placeholder: "Search by title, address or post number", autocomplete: "off", "aria-label": "Search needs" });
+      var chips = [
+        ["all", "All"],
+        ["vouch", "Need vouches"],
+        ["fund", "Open for deposits"],
+        ["closed", "Closed"]
+      ];
+      var chipRow = h("div", { class: "chips", role: "group", "aria-label": "Filter needs" });
+      function matches(p) {
+        if (filter === "vouch" && !(!p.closed && p.live > 0)) return false;
+        if (filter === "fund" && p.closed) return false;
+        if (filter === "closed" && !p.closed) return false;
+        if (!query) return true;
+        var q = query.toLowerCase();
+        if (q.charAt(0) === "#") return String(p.id) === q.slice(1);
+        return String(p.id) === q || p.title.toLowerCase().indexOf(q) !== -1 || p.author.toLowerCase().indexOf(q) !== -1;
+      }
+      function drawList() {
+        list.textContent = "";
+        var shown = data.posts.filter(matches);
+        if (!shown.length) {
+          list.appendChild(h("div", { class: "empty" }, [h("p", { text: "No needs match. Clear the search or pick another filter." })]));
+          return;
+        }
+        var ul = h("ul", { class: "feed" });
+        shown.forEach(function (p) {
+          ul.appendChild(h("li", {}, [
+            h("a", { class: "need", href: "#/post/" + p.id }, [
+              h("span", { class: "need-title", text: p.title }),
+              h("span", { class: "need-count" }, [h("strong", { text: String(p.vouches) }), h("span", { text: p.vouches === 1 ? "vouch" : "vouches" })]),
+              h("span", { class: "need-meta" }, [
+                h("span", { class: "chip", text: "#" + p.id }),
+                short(p.author) + ", " + ago(p.created, data.now),
+                p.closed ? h("span", { class: "chip", text: "Closed" }) : h("span", { class: "chip open", text: plural(p.live, "deposit", "deposits") + " waiting" })
+              ])
             ])
-          ])
-        ]));
-      });
-      slot.appendChild(ul);
+          ]));
+        });
+        list.appendChild(ul);
+      }
+      function drawChips() {
+        chipRow.textContent = "";
+        chips.forEach(function (c) {
+          chipRow.appendChild(h("button", { class: "filter", type: "button", text: c[1], "aria-pressed": filter === c[0] ? "true" : "false",
+            onclick: function () { filter = c[0]; drawChips(); drawList(); } }));
+        });
+      }
+      search.addEventListener("input", function () { query = search.value.trim(); drawList(); });
+      drawChips();
+      slot.appendChild(h("div", { class: "finder" }, [search, chipRow]));
+      slot.appendChild(list);
+      drawList();
     } catch (e) {
       if (token !== renderToken) return;
       slot.className = "";
@@ -538,6 +605,7 @@
     var side = h("div", { class: "post-side" });
     page.appendChild(h("a", { class: "back", href: "#/", text: "Back to open needs" }));
     page.appendChild(h("div", { class: "post-grid" }, [col, side]));
+    col.appendChild(h("p", { class: "post-id" }, [h("span", { class: "chip", text: "Post #" + p.id })]));
     col.appendChild(h("h1", { class: "post-title", text: p.title }));
     col.appendChild(h("p", { class: "byline", text: "Posted by " + short(p.author) + ", " + ago(p.created, now) + (p.closed ? ". Closed." : "") }));
     col.appendChild(h("p", { class: "post-body", text: p.body }));
@@ -550,6 +618,7 @@
     }
     col.appendChild(proof);
     col.appendChild(h("p", { class: "hint", text: "The chain cannot check proof. Open it, judge it, and only then vouch or give." }));
+    col.appendChild(sharePanel(p));
 
     // Deposits
     var depPanel = h("section", { class: "panel", "aria-labelledby": "dep-h" }, [h("h2", { id: "dep-h", text: "Deposits waiting on vouches" })]);
@@ -824,6 +893,14 @@
       "Realm: " + C.realm + ". Chain: " + C.chainId + ". Your key signs actions on this device. The site never holds your money.";
     drawWallet();
     resume().then(function () { drawWallet(); route(); });
+    // A link like t.me/<bot>?startapp=post_7 opens that post inside Telegram.
+    try {
+      var tw = window.Telegram && window.Telegram.WebApp;
+      var sp = tw && tw.initDataUnsafe && tw.initDataUnsafe.start_param;
+      var m = sp && /^post_(\d{1,9})$/.exec(sp);
+      if (m && !location.hash) location.hash = "#/post/" + m[1];
+      if (tw && tw.ready) tw.ready();
+    } catch (e) { /* not inside Telegram */ }
     window.addEventListener("hashchange", route);
     route();
   }
