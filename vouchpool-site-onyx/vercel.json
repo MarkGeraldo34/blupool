@@ -1,5 +1,6 @@
 {
   "cleanUrls": true,
+  "functions": { "api/verify.js": { "maxDuration": 60 } },
   "headers": [
     {
       "source": "/(.*)",
