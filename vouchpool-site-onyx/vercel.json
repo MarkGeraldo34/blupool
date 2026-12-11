@@ -1,12 +1,25 @@
 {
   "cleanUrls": true,
-  "functions": { "api/verify.js": { "maxDuration": 60 } },
+  "functions": {
+    "api/verify.js": {
+      "maxDuration": 60
+    },
+    "api/rpc.js": {
+      "maxDuration": 30
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "no-referrer" }
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
       ]
     }
   ]
