@@ -445,19 +445,28 @@
   async function viewHome(token) {
     var wrap = h("div", {}, [
       h("section", { class: "hero" }, [
-        h("div", {}, [
-          h("h1", { text: "Help lands when people vouch." }),
-          h("p", { class: "lead", text: "Someone posts a need with proof. Donors lock funds and choose how many community vouches must happen before the money is released to that person." }),
-          h("div", { class: "hero-actions" }, [
-            h("a", { class: "btn", href: "#/new", text: "Post a need" }),
-            h("a", { class: "btn ghost", href: "#/verify", text: "Become a voucher" })
-          ])
-        ]),
-        heroDemo()
+        h("div", { class: "hero-in" }, [
+          h("div", {}, [
+            h("h1", { text: "Help lands when people vouch." }),
+            h("p", { class: "lead", text: "Someone posts a need with proof. Donors lock funds and choose how many community vouches must happen before the money is released to that person." }),
+            h("div", { class: "hero-actions" }, [
+              h("a", { class: "btn ochre", href: "#/new", text: "Post a need" }),
+              h("a", { class: "btn ghost", href: "#/verify", text: "Become a voucher" })
+            ])
+          ]),
+          heroDemo()
+        ])
       ]),
-      h("section", { class: "section", "aria-labelledby": "open-h" }, [
-        h("h2", { id: "open-h", text: "Open needs" }),
-        h("div", { id: "feed-slot", class: "muted", text: "Reading the chain…" })
+      h("div", { class: "wrap" }, [
+        h("ol", { class: "steps" }, [
+          h("li", {}, [h("span", { class: "n", text: "1" }), h("b", { text: "Post a need with proof" }), h("span", { text: "A bill, a letter, a report. Everyone can read it." })]),
+          h("li", {}, [h("span", { class: "n", text: "2" }), h("b", { text: "Donors lock money" }), h("span", { text: "Each donor picks how many vouches must happen before their money moves." })]),
+          h("li", {}, [h("span", { class: "n", text: "3" }), h("b", { text: "Vouchers confirm" }), h("span", { text: "Verified members vouch. At each donor's number, that money is released." })])
+        ]),
+        h("section", { class: "section", "aria-labelledby": "open-h" }, [
+          h("div", { class: "feed-head" }, [h("h2", { id: "open-h", text: "Open needs" }), h("p", { id: "feed-stats", class: "muted" })]),
+          h("div", { id: "feed-slot", class: "muted", text: "Reading the chain…" })
+        ])
       ])
     ]);
     app.textContent = "";
@@ -469,12 +478,14 @@
       if (token !== renderToken) return;
       slot.className = "";
       slot.textContent = "";
+      document.getElementById("feed-stats").textContent = plural(data.total, "post", "posts") + " · " + plural(data.eligible, "verified voucher", "verified vouchers");
       if (!data.posts.length) {
-        slot.appendChild(h("p", { class: "muted", text: "No needs have been posted yet." }));
-        slot.appendChild(h("a", { class: "btn small", href: "#/new", text: "Post the first need" }));
+        slot.appendChild(h("div", { class: "empty" }, [
+          h("p", { text: "No needs have been posted yet. Yours can be the first." }),
+          h("a", { class: "btn", href: "#/new", text: "Post the first need" })
+        ]));
         return;
       }
-      slot.appendChild(h("p", { class: "muted", text: plural(data.total, "post", "posts") + " in total. " + plural(data.eligible, "verified voucher", "verified vouchers") + "." }));
       var ul = h("ul", { class: "feed" });
       data.posts.forEach(function (p) {
         ul.appendChild(h("li", {}, [
@@ -482,8 +493,8 @@
             h("span", { class: "need-title", text: p.title }),
             h("span", { class: "need-count" }, [h("strong", { text: String(p.vouches) }), h("span", { text: p.vouches === 1 ? "vouch" : "vouches" })]),
             h("span", { class: "need-meta" }, [
-              short(p.author) + ", " + ago(p.created, data.now) + " ",
-              p.closed ? h("span", { class: "chip", text: "Closed" }) : h("span", { class: "chip", text: plural(p.live, "deposit", "deposits") + " waiting" })
+              short(p.author) + ", " + ago(p.created, data.now),
+              p.closed ? h("span", { class: "chip", text: "Closed" }) : h("span", { class: "chip open", text: plural(p.live, "deposit", "deposits") + " waiting" })
             ])
           ])
         ]));
@@ -499,7 +510,7 @@
 
   async function viewPost(id, token) {
     app.textContent = "";
-    var page = h("div", { class: "page" }, [h("p", { class: "muted", text: "Reading the chain…" })]);
+    var page = h("div", { class: "page wide" }, [h("p", { class: "muted", text: "Reading the chain…" })]);
     app.appendChild(page);
     var data;
     try {
@@ -523,10 +534,13 @@
     var taken = live.map(function (d) { return d.threshold; }).sort(function (a, b) { return a - b; });
 
     page.textContent = "";
+    var col = h("div", { class: "post-main" });
+    var side = h("div", { class: "post-side" });
     page.appendChild(h("a", { class: "back", href: "#/", text: "Back to open needs" }));
-    page.appendChild(h("h1", { class: "post-title", text: p.title }));
-    page.appendChild(h("p", { class: "byline", text: "Posted by " + short(p.author) + ", " + ago(p.created, now) + (p.closed ? ". Closed." : "") }));
-    page.appendChild(h("p", { class: "post-body", text: p.body }));
+    page.appendChild(h("div", { class: "post-grid" }, [col, side]));
+    col.appendChild(h("h1", { class: "post-title", text: p.title }));
+    col.appendChild(h("p", { class: "byline", text: "Posted by " + short(p.author) + ", " + ago(p.created, now) + (p.closed ? ". Closed." : "") }));
+    col.appendChild(h("p", { class: "post-body", text: p.body }));
 
     var proof = h("div", { class: "proof" }, [h("strong", { text: "Proof: " })]);
     if (/^https?:\/\//i.test(p.proof)) {
@@ -534,8 +548,8 @@
     } else {
       proof.appendChild(document.createTextNode(p.proof));
     }
-    page.appendChild(proof);
-    page.appendChild(h("p", { class: "hint", text: "The chain cannot check proof. Open it, judge it, and only then vouch or give." }));
+    col.appendChild(proof);
+    col.appendChild(h("p", { class: "hint", text: "The chain cannot check proof. Open it, judge it, and only then vouch or give." }));
 
     // Deposits
     var depPanel = h("section", { class: "panel", "aria-labelledby": "dep-h" }, [h("h2", { id: "dep-h", text: "Deposits waiting on vouches" })]);
@@ -549,7 +563,7 @@
         onDone: route
       }));
     }
-    page.appendChild(depPanel);
+    side.appendChild(depPanel);
 
     // Vouch
     var vouchPanel = h("section", { class: "panel", "aria-labelledby": "vouch-h" }, [h("h2", { id: "vouch-h", text: "Vouch for this need" })]);
@@ -562,7 +576,7 @@
     vouchPanel.appendChild(h("p", { text: "A vouch says you looked at the proof and believe this need is real. Vouches cannot be taken back." }));
     if (me && !eligible && !isAuthor) vouchPanel.appendChild(h("p", {}, [h("a", { href: "#/verify", text: "See how to become a voucher" })]));
     vouchPanel.appendChild(actionButtons("Vouch", "Vouch", [p.id], 0, route, { disabledReason: reason }));
-    page.appendChild(vouchPanel);
+    side.appendChild(vouchPanel);
 
     // Give
     var givePanel = h("section", { class: "panel", "aria-labelledby": "give-h" }, [h("h2", { id: "give-h", text: "Put money on this need" })]);
@@ -584,7 +598,7 @@
       if (taken.indexOf(t) !== -1) return { error: "Another donor already uses " + t + " vouches on this post. Pick a different number." };
       return { func: "Deposit", args: [p.id, t], send: ug };
     }, 0, route, { disabledReason: giveReason }));
-    page.appendChild(givePanel);
+    side.appendChild(givePanel);
 
     // Close
     if (isAuthor && !p.closed) {
@@ -593,7 +607,7 @@
         h("p", { text: active.length ? "You can close once every deposit has been released or taken back." : "Closing lets you post a new need. This cannot be undone." })
       ]);
       closePanel.appendChild(actionButtons("Close post", "ClosePost", [p.id], 0, route, { disabledReason: active.length ? "Deposits are still waiting." : "" }));
-      page.appendChild(closePanel);
+      side.appendChild(closePanel);
     }
   }
 
@@ -796,7 +810,7 @@
       if (a) a.setAttribute("aria-current", "page");
     }
     if (hash === "/new") { mark("new"); viewNew(); }
-    else if (hash === "/account") { viewAccount(); }
+    else if (hash === "/account") { mark("account"); viewAccount(); }
     else if (hash === "/verify") { mark("verify"); viewVerify(); }
     else if ((m = hash.match(/^\/post\/(\d+)$/))) { viewPost(parseInt(m[1], 10), token); }
     else { mark("home"); viewHome(token); }
