@@ -30,8 +30,20 @@ function chainError(res) {
 async function openVerifier(env) {
   const { GnoWallet, GnoJSONRPCProvider } = require("./_gno.js");
   const wallet = await GnoWallet.fromMnemonic(env.VERIFIER_MNEMONIC);
-  wallet.connect(await GnoJSONRPCProvider.create(env.RPC_URL || DEFAULT_RPC));
-  return wallet;
+  // Try the main node, then the backup, giving each 8 seconds to answer.
+  const nodes = [env.RPC_URL || DEFAULT_RPC, env.RPC_FALLBACK || "https://rpc.latest.testnets.gno.land:443"];
+  let last;
+  for (const url of nodes) {
+    try {
+      const provider = await Promise.race([
+        GnoJSONRPCProvider.create(url),
+        new Promise((_, no) => setTimeout(() => no(new Error("node " + url + " did not answer in 8 seconds")), 8000)),
+      ]);
+      wallet.connect(provider);
+      return wallet;
+    } catch (e) { last = e; }
+  }
+  throw last;
 }
 
 async function handle(req, res, env, deps) {
