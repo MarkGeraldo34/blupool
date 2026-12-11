@@ -53,7 +53,7 @@ module.exports = async (req, res) => {
   const backup = process.env.RPC_FALLBACK || DEFAULT_FALLBACK;
   // Reads may be retried on a backup node. A transaction is only sent to the main node.
   const targets = READ.has(body.method) && backup !== main ? [main, backup] : [main];
-  const ms = READ.has(body.method) ? 7000 : 25000;
+  const ms = READ.has(body.method) ? 12000 : 28000;
 
   const notes = [];
   for (const t of targets) {
