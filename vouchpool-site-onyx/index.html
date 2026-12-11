@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#243071">
   <title>Vouch Pool</title>
   <meta name="description" content="People post a need with proof. Donors lock funds and choose how many community vouches must happen before the money is released.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,11 +16,15 @@
   <a class="skip" href="#app">Skip to content</a>
   <div class="band" aria-hidden="true"></div>
   <header class="top">
-    <a class="brand" href="#/">Vouch Pool</a>
+    <a class="brand" href="#/">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1.5 30.5 16 16 30.5 1.5 16z" fill="#e3a81c"/><path d="M9.5 16h13M12 11.5h8M12 20.5h8" stroke="#243071" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>
+      Vouch Pool
+    </a>
     <nav aria-label="Main">
-      <a href="#/" data-nav="home">Open needs</a>
-      <a href="#/new" data-nav="new">Post a need</a>
-      <a href="#/verify" data-nav="verify">Become a voucher</a>
+      <a href="#/" data-nav="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v18M16 3v18M8 8h8M8 13h8M8 18h8"/></svg><span>Open needs</span></a>
+      <a href="#/new" data-nav="new"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Post a need</span></a>
+      <a href="#/verify" data-nav="verify"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Voucher</span></a>
+      <a href="#/account" data-nav="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Account</span></a>
     </nav>
     <div id="wallet"></div>
   </header>
