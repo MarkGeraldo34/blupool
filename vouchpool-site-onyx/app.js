@@ -596,6 +596,9 @@
     }
   }
 
+  // The round dropdown arrow shown beside a title. The parent <details> turns it.
+  function chevron() { return h("span", { class: "chev", "aria-hidden": "true" }); }
+
   // A receipt-style strip for deposits that were released. Two pips show how many of the 2 slots are used.
   function priorNote(p, released, live, now) {
     if (!released.length) return null;
@@ -614,10 +617,13 @@
     var next = p.closed ? "Both deposits are in. This post is closed."
       : live.length ? "A second deposit is waiting for vouches."
       : "One more deposit can still be made.";
-    return h("div", { class: "funded", role: "note" }, [
-      h("div", { class: "funded-head" }, [h("strong", { text: released.length >= 2 ? "Fully funded" : "Funded once already" }), pips]),
-      h("ul", { class: "funded-list" }, rows),
-      h("p", { class: "funded-next", text: next })
+    return h("details", { class: "funded", role: "note" }, [
+      h("summary", {}, [h("strong", { text: released.length >= 2 ? "Fully funded" : "Funded once already" }), chevron()]),
+      h("div", { class: "funded-body" }, [
+        h("div", { class: "funded-count" }, [pips, h("span", { text: released.length + " of 2 deposits released" })]),
+        h("ul", { class: "funded-list" }, rows),
+        h("p", { class: "funded-next", text: next })
+      ])
     ]);
   }
 
@@ -629,7 +635,6 @@
       var mine = (feed.posts || []).filter(function (x) { return x.author === p.author; });
       var others = mine.filter(function (x) { return x.id !== p.id; });
       box.textContent = "";
-      box.appendChild(h("strong", { text: "About this author" }));
       if (!others.length) {
         box.appendChild(h("p", { text: "This is the first need this author has posted." }));
       } else {
@@ -664,7 +669,8 @@
       }
       box.appendChild(h("p", { class: "hint", text: "A clean history is not proof. Check this post's proof yourself." }));
     } catch (e) {
-      box.remove();
+      var wrap = box.closest("details");
+      if (wrap) wrap.remove();
     }
   }
 
@@ -803,9 +809,13 @@
     col.appendChild(proof);
     col.appendChild(h("p", { class: "hint", text: "The chain cannot check proof. Open it, judge it, and only then vouch or give." }));
     if (V3 && p.proofHash) col.appendChild(proofSeal(p, isAuthor));
-    var history = h("div", { class: "history", "aria-live": "polite" }, [h("p", { class: "muted", text: "Checking this author's history…" })]);
+    var historyBody = h("div", { class: "history-body", "aria-live": "polite" }, [h("p", { class: "muted", text: "Checking this author's history…" })]);
+    var history = h("details", { class: "history" }, [
+      h("summary", {}, [h("strong", { text: "About this author" }), chevron()]),
+      historyBody
+    ]);
     col.appendChild(history);
-    loadAuthorHistory(p, history);
+    loadAuthorHistory(p, historyBody);
     col.appendChild(sharePanel(p));
     if (V3 && p.flags !== undefined && !p.closed && !p.frozen) {
       var isDonorHere = p.deposits.some(function (d) { return d.donor === me && d.status !== "reclaimed"; });
@@ -830,7 +840,7 @@
     else if (already) reason = "You have already vouched for this post.";
     if (!p.closed) {
       acts.appendChild(h("details", { class: "checks" }, [
-        h("summary", { text: "How to check this proof" }),
+        h("summary", { text: "Check this before you vouch" }),
         h("ul", {}, [
           h("li", { text: "Open the proof and read it yourself. Do not rely on the headline." }),
           h("li", { text: "Does it name the same person or situation as the post?" }),

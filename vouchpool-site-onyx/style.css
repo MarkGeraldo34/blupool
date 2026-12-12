@@ -17,6 +17,7 @@
   --muted: #55608a;
   --danger: #a3261f;
   --ok: #167a45;
+  --amber: #9a5b00;
   --ok-soft: #e4f4ea;
   --ok-line: #a9d9bc;
   --primary: var(--indigo);
@@ -39,6 +40,7 @@
     --muted: #a3acd8;
     --danger: #ff8d85;
     --ok: #6fdc9f;
+    --amber: #f5c04a;
     --ok-soft: rgba(111, 220, 159, 0.10);
     --ok-line: rgba(111, 220, 159, 0.35);
     --primary: var(--ochre);
@@ -310,8 +312,11 @@ textarea { min-height: 150px; resize: vertical; }
 /* ---- Funded receipt ---- */
 .ok-check { display: inline-flex; color: var(--ok); flex: none; }
 .funded { background: var(--ok-soft); border: 1.5px solid var(--ok-line); border-radius: 14px; padding: 14px 16px 0; margin: 0 0 22px; max-width: 62ch; }
+.funded > summary { padding-bottom: 14px; color: var(--ok); }
+.funded[open] > summary { padding-bottom: 0; }
+.funded-count { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--muted); font-size: 0.92rem; }
 .funded-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.funded-head strong { font: 800 1.05rem/1.2 var(--display); color: var(--ok); }
+.funded > summary strong { font: 800 1.05rem/1.2 var(--display); color: var(--ok); }
 .pips { display: inline-flex; gap: 6px; }
 .pip { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ok); display: block; }
 .pip.on { background: var(--ok); }
@@ -360,7 +365,9 @@ input, textarea, select, button { font-family: var(--body); }
 
 /* ---- Author history and proof checks ---- */
 .history { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 18px 0 0; max-width: 62ch; background: var(--surface); }
-.history strong { display: block; font: 800 1rem/1.3 var(--display); margin-bottom: 4px; }
+.history > summary strong { font: 800 1rem/1.3 var(--display); color: var(--amber); }
+.history > summary { color: var(--amber); }
+.history-body { margin-top: 10px; }
 .history p { margin: 0 0 6px; font-size: 0.95rem; }
 .history-list { list-style: none; margin: 6px 0 8px; padding: 0; display: grid; gap: 4px; font-size: 0.93rem; }
 .history-list a { font-weight: 600; }
@@ -400,3 +407,12 @@ input, textarea, select, button { font-family: var(--body); }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .btn.danger:hover { filter: brightness(0.92); background: var(--danger); border-color: var(--danger); }
 @media (prefers-color-scheme: dark) { .btn.danger { color: #3a0a07; } }
+
+/* ---- Dropdown summaries: a title with a round arrow button beside it ---- */
+.funded > summary, .history > summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; width: fit-content; max-width: 100%; }
+.funded > summary::-webkit-details-marker, .history > summary::-webkit-details-marker { display: none; }
+.chev { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid currentColor; display: inline-grid; place-items: center; flex: none; }
+.chev::before { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-1px) rotate(45deg); transition: transform 0.15s ease; }
+details[open] > summary .chev::before { transform: translateY(1px) rotate(-135deg); }
+@media (prefers-reduced-motion: reduce) { .chev::before { transition: none; } }
+.funded > summary:focus-visible, .history > summary:focus-visible { outline: 3px solid var(--ochre); outline-offset: 4px; border-radius: 6px; }
