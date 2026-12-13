@@ -941,8 +941,8 @@
 
   function viewNew() {
     app.textContent = "";
-    var title = h("input", { id: "t", type: "text", maxlength: "120", autocomplete: "off" });
-    var body = h("textarea", { id: "b", maxlength: "2000" });
+    var title = h("input", { id: "t", type: "text", maxlength: "120", autocomplete: "off", "aria-label": "Headline", placeholder: "For example: A laptop for my project" });
+    var body = h("textarea", { id: "b", maxlength: "2000", rows: "6", "aria-label": "What happened and what you need", placeholder: "Tell people what happened, what you need, and how much." });
     var proof = h("input", { id: "p", type: "text", maxlength: "500", autocomplete: "off", placeholder: "https://…" });
     var reason = !state.address ? "Sign in to post." : "";
     var docHash = "";
@@ -957,25 +957,85 @@
       try { docHash = await sha256File(f); docNote.textContent = "Fingerprint ready: " + docHash.slice(0, 12) + "…" + docHash.slice(-6) + ". Keep this file: vouchers may ask to see it."; }
       catch (e) { docNote.className = "hint bad"; docNote.textContent = (e && e.message) || "Could not read that file."; }
     });
-    app.appendChild(h("div", { class: "page" }, [
-      h("h1", { text: "Post a need" }),
-      h("p", { class: "lead", text: "Say what you need, why, and show proof. Donors and vouchers will read this before they act." }),
-      h("div", { class: "field" }, [h("label", { for: "t", text: "Headline" }), title, h("p", { class: "hint", text: "Up to 120 characters. Say what you need in plain words." })]),
-      h("div", { class: "field" }, [h("label", { for: "b", text: "What happened and what you need" }), body, h("p", { class: "hint", text: "Up to 2000 characters. Include the amount you are hoping for." })]),
-      h("div", { class: "field" }, [h("label", { for: "p", text: V3 ? "Proof link" : "Proof" }), proof, h("p", { class: "hint", text: V3 ? "Where people can see the document, such as a shared photo or PDF. You can fix it until your first vouch or deposit, then it is locked. Up to 500 characters." : "A link to a bill, letter, report or photo, or a hash of a document. Up to 500 characters. Everyone can see it." })]),
-      V3 ? h("div", { class: "field" }, [h("label", { for: "pd", text: "Proof document" }), docFile, docNote]) : null,
-      h("p", { class: "hint", text: "You can have one open post at a time." }),
-      actionButtons("Publish need", "CreatePost", function () {
-        var t = title.value.trim(), b = body.value.trim(), pr = proof.value.trim();
-        if (!t) return { error: "Add a headline." };
-        if (!b) return { error: "Describe what you need." };
-        if (!pr) return { error: "Add proof. Posts without it are not accepted." };
-        if (V3) {
-          if (!docHash) return { error: "Attach the proof document. Its fingerprint is saved so it cannot be swapped later." };
-          return { func: "CreatePost", args: [t, b, pr, docHash], send: 0 };
-        }
-        return { func: "CreatePost", args: [t, b, pr], send: 0 };
-      }, 0, function () { location.hash = "#/"; }, { disabledReason: reason })
+    function counter(input, max) {
+      var el = h("span", { class: "np-count", "aria-hidden": "true", text: "0 / " + max });
+      input.addEventListener("input", function () { el.textContent = input.value.length + " / " + max; });
+      return el;
+    }
+    function section(n, heading, hint, kids) {
+      return h("fieldset", { class: "np-sec" }, [
+        h("legend", {}, [h("span", { class: "vp-n", text: String(n) }), h("span", { class: "np-legend", text: heading })]),
+        hint ? h("p", { class: "np-hint", text: hint }) : null
+      ].concat(kids));
+    }
+
+    // A live preview so the author sees what donors and vouchers will see.
+    var pvTitle = h("h3", { class: "np-pv-title", text: "Your headline appears here" });
+    var pvBody = h("p", { class: "np-pv-body", text: "What you need and why. Donors read this before they lock any money." });
+    var pvProof = h("p", { class: "np-pv-proof", text: "No proof link yet" });
+    var pv = h("div", { class: "np-pv" }, [
+      h("div", { class: "np-pv-top" }, [h("span", { class: "chip", text: "Open for a deposit" }), h("span", { class: "np-pv-by", text: state.address ? "by " + short(state.address) : "by you" })]),
+      pvTitle, pvBody, pvProof
+    ]);
+    function drawPreview() {
+      pvTitle.textContent = title.value.trim() || "Your headline appears here";
+      var bt = body.value.trim();
+      pvBody.textContent = bt ? (bt.length > 140 ? bt.slice(0, 140) + "…" : bt) : "What you need and why. Donors read this before they lock any money.";
+      pvProof.textContent = proof.value.trim() ? "Proof: " + proof.value.trim() : "No proof link yet";
+    }
+    [title, body, proof].forEach(function (el) { el.addEventListener("input", drawPreview); });
+
+    var plusSeal = h("span", { class: "vp-seal", "aria-hidden": "true" });
+    plusSeal.innerHTML = '<svg viewBox="0 0 48 48" width="34" height="34" focusable="false"><rect x="9" y="6" width="30" height="36" rx="6" fill="#e3a81c"/><path d="M24 15v18M15 24h18" stroke="#3b2a00" stroke-width="3.600" stroke-linecap="round" fill="none"/></svg>';
+
+    var publish = actionButtons("Publish need", "CreatePost", function () {
+      var t = title.value.trim(), b = body.value.trim(), pr = proof.value.trim();
+      if (!t) return { error: "Add a headline." };
+      if (!b) return { error: "Describe what you need." };
+      if (!pr) return { error: "Add proof. Posts without it are not accepted." };
+      if (V3) {
+        if (!docHash) return { error: "Attach the proof document. Its fingerprint is saved so it cannot be swapped later." };
+        return { func: "CreatePost", args: [t, b, pr, docHash], send: 0 };
+      }
+      return { func: "CreatePost", args: [t, b, pr], send: 0 };
+    }, 0, function () { location.hash = "#/"; }, { disabledReason: reason });
+
+    var proofKids = [
+      h("div", { class: "field" }, [h("label", { for: "p", text: V3 ? "Proof link" : "Link or hash" }), proof,
+        h("p", { class: "hint", text: V3 ? "Where people can see the document, such as a shared photo or PDF. Up to 500 characters." : "A link to a bill, letter, report or photo, or a hash of a document. Up to 500 characters. Everyone can see it." })])
+    ];
+    if (V3) proofKids.push(h("div", { class: "field" }, [h("label", { for: "pd", text: "Proof document" }), docFile, docNote]));
+
+    var next = [
+      "Your post goes live under Open needs.",
+      "A donor locks GNOT and picks how many vouches release it.",
+      "Verified vouchers check your proof and vouch.",
+      V3 ? "At the vouch count the money is paid to you, less Blupool's 2%." : "At the vouch count the money is paid to you."
+    ];
+
+    app.appendChild(h("div", { class: "vp-page" }, [
+      h("header", { class: "vp-head" }, [h("div", { class: "vp-head-in" }, [
+        plusSeal,
+        h("div", {}, [h("h1", { text: "Post a need" }), h("p", { text: "Say what you need, why, and show proof. Donors and vouchers will read this before they act." })])
+      ])]),
+      h("div", { class: "vp-body" }, [
+        h("section", { class: "vp-main np-form" }, [
+          section(1, "The headline", "Say what you need in plain words.", [
+            h("div", { class: "field" }, [title, h("div", { class: "np-meta" }, [counter(title, 120)])])
+          ]),
+          section(2, "Your story", "What happened and what you need. Include the amount you are hoping for.", [
+            h("div", { class: "field" }, [body, h("div", { class: "np-meta" }, [counter(body, 2000)])])
+          ]),
+          section(3, "Your proof", V3 ? "You can fix the link until your first vouch or deposit, then it is locked." : "", proofKids),
+          h("p", { class: "hint", text: "You can have one open post at a time." }),
+          publish
+        ]),
+        h("aside", { class: "vp-side" }, [
+          h("div", { class: "vp-card np-preview" }, [h("div", { class: "vp-card-head" }, [h("h2", { text: "Preview" })]), pv]),
+          h("div", { class: "vp-card np-next" }, [h("h2", { text: "What happens next" }),
+            h("ul", {}, next.map(function (t) { return h("li", { text: t }); }))])
+        ])
+      ])
     ]));
   }
 

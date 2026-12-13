@@ -452,3 +452,26 @@ details[open] > summary .chev::before { transform: translateY(1px) rotate(-135de
 .vp-card .btn.wide { width: 100%; text-align: center; justify-content: center; }
 
 .fee-note { margin: 4px 0 14px; padding: 10px 12px; border-radius: 10px; background: var(--sunk); border-left: 4px solid var(--ochre); color: var(--ink); font-size: 0.93rem; }
+
+/* ---- Post a need ---- */
+.np-form { display: grid; gap: 22px; }
+.np-sec { border: 0; margin: 0; padding: 0; min-width: 0; }
+.np-sec legend { display: flex; align-items: center; gap: 10px; padding: 0; margin-bottom: 4px; }
+.np-legend { font: 800 1.15rem/1.2 var(--display); }
+.np-hint { margin: 0 0 12px 42px; color: var(--muted); font-size: 0.93rem; }
+.np-sec .field { margin-left: 42px; }
+.np-sec .field label { font-size: 0.95rem; }
+.np-meta { display: flex; justify-content: flex-end; margin-top: 4px; }
+.np-count { color: var(--muted); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.np-form > .hint { margin: 0 0 0 42px; }
+.np-form > .action, .np-form > div:last-child { margin-left: 42px; }
+@media (max-width: 520px) { .np-hint, .np-sec .field, .np-form > .hint, .np-form > .action, .np-form > div:last-child { margin-left: 0; } }
+.np-pv { margin-top: 12px; border: 1px dashed var(--line); border-radius: 14px; padding: 14px; background: var(--bg); display: grid; gap: 8px; }
+.np-pv-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.np-pv-by { color: var(--muted); font-size: 0.82rem; }
+.np-pv-title { margin: 0; font: 800 1.1rem/1.25 var(--display); overflow-wrap: anywhere; }
+.np-pv-body { margin: 0; color: var(--muted); font-size: 0.93rem; overflow-wrap: anywhere; }
+.np-pv-proof { margin: 0; padding-left: 10px; border-left: 4px solid var(--ochre); font-size: 0.85rem; overflow-wrap: anywhere; }
+.np-next { margin-top: 16px; border-top-color: var(--indigo-soft); }
+.np-next h2 { font-size: 1.1rem; margin: 0 0 10px; }
+.np-next ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 8px; color: var(--muted); font-size: 0.93rem; }
