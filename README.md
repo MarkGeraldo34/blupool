@@ -20,8 +20,18 @@ Blupool is the website. Vouch Pool is the name of the realm (the smart contract)
 1. **Post.** An author publishes a need with a title, a description and proof (a link or a document hash). One open post per author.
 2. **Deposit.** A donor locks GNOT on the post and picks a vouch count, which must be above the post's current count.
 3. **Vouch.** A verified voucher reads the proof and vouches. Each address can vouch once per post, and never for its own post.
-4. **Release.** When the vouch count reaches the donor's number, the deposit is paid to the author in the same transaction. The donor earns one in-app point per whole GNOT.
+4. **Release.** When the vouch count reaches the donor's number, the deposit is paid out in the same transaction: **98% to the author and 2% to the Blupool treasury** (see "Platform fee"). The donor earns one in-app point per whole GNOT, counted on the full deposit.
 5. **Expire.** A deposit that is not released within 7 days can be reclaimed by the donor.
+
+### Platform fee
+
+Blupool keeps **2% of every deposit that is released** to cover running the app. The fee is taken in the same transaction as the release, rounded down (a 1 GNOT deposit pays 0.02 GNOT, so the author receives 0.98 GNOT). It applies only to released deposits: a deposit that expires, is reclaimed, or is returned because a post was frozen pays no fee.
+
+The fee goes to a treasury address set in the realm. It starts as the deployer's address, and only the treasury address can change it (`SetTreasury`). The realm exposes `Treasury()` and `FeesPaid()`, and the `Released` event includes the fee, so anyone can check where the fees went. The fee is in the newer realm (`vouchpool6`); the older v2 realm has no fee.
+
+### Points: a future use case
+
+Donors earn one point per whole GNOT released. Points are recorded in the realm and shown in the app, and they carry no value yet. **A future use for the points will be built**, for example recognition for generous donors or perks inside Blupool. The points are tracked now so donors who give early are counted when that use arrives.
 
 ### Who can vouch
 
@@ -33,14 +43,15 @@ The site shows and enforces these rules: a post takes **one deposit at a time**,
 
 Where the rules are enforced today:
 
-| Rule | Deployed realm (v2) | Realm v3 (written, tested locally) |
+| Rule | Deployed realm (v2) | Newer realm (written, waiting for review) |
 |---|---|---|
 | One deposit waiting at a time | Website only | On chain |
 | Post closes after 2 released deposits | Website only | On chain |
 | Distinct vouch thresholds | On chain | Implicit |
 | 7-day expiry, 1 GNOT minimum, one open post per author | On chain | On chain |
+| 2% platform fee on released deposits | Not in v2 | On chain |
 
-The v3 realm passes its tests with `gno test`, and its deploy transaction was accepted by the Onyx testnet. The package did not show up afterwards (see "Known issues" below), so the live realm is still v2. Until v3 is live, someone sending transactions by hand could bypass the website's deposit rules.
+The newer realm passes its tests with `gno test`, and its deploy transaction was accepted by the Onyx testnet. It is waiting for review (see "Known issues" below), so the live realm is still v2. Until the newer realm is live, someone sending transactions by hand could bypass the website's deposit rules.
 
 ## Fake and misleading proof
 
@@ -61,7 +72,7 @@ The chain cannot check whether a proof is true. It sees a link or a hash. So the
 
 ### Written, waiting for the realm to be deployed
 
-These are in the v3 realm and the website, and are tested in the realm's unit tests and in a browser against sample data. They are switched on with `realmV3: true` in `config.js`, once v3 is live on the testnet.
+These are in the newer realm (`vouchpool6`) and the website, and are tested in the realm's unit tests and in a browser against sample data. They are switched on with `realmV3: true` in `config.js`, once v3 is live on the testnet.
 
 | Protection | How it works |
 |---|---|
@@ -118,7 +129,7 @@ Not yet confirmed end to end:
 
 ## Known issues
 
-- **Realm v3 did not persist on the Onyx testnet.** The v3 realm, a v4 copy of it, and a 5-line test package were all accepted with `success:true`, but none could be read back from either public RPC host. The v2 realm, deployed on 10 December, still works. The tiny test package failing too points to the chain rather than this code. The deploy will be retried when the testnet is healthier.
+- **New packages wait for approval on Onyx.** Packages deployed to Onyx are held in a review queue (GPAS) until the Gno team enables them. Deployments made after the queue started show `success:true` in the indexer, but cannot be read until they are approved. The v2 realm was deployed earlier and works. The newer realm (reports, proof fingerprint, one deposit at a time, 2% platform fee) is waiting in the queue under `vouchpool6`, which is the final package to review. `vouchpool3`, `vouchpool4`, `vouchpool5` and `probe1` are earlier test deploys of the same code and can be ignored. The site switches to `vouchpool6` with one setting once it is enabled.
 - The Onyx RPC nodes are sometimes slow or return 502 errors. The site retries and falls back to a second node.
 
 ## Run it yourself
