@@ -350,15 +350,7 @@
         btn.disabled = false;
       }
     }
-    var cmd = h("button", {
-      class: "btn small ghost", type: "button", text: "Copy gnokey command",
-      onclick: function () {
-        var a = typeof args === "function" ? args() : { args: args, send: sendUg };
-        if (a.error) { note.className = "form-note bad"; note.textContent = a.error; return; }
-        copy(gnokeyCommand(a.func || func, a.args || args, a.send !== undefined ? a.send : sendUg), "gnokey command copied.");
-      }
-    });
-    return h("div", { class: "action" }, [h("div", { class: "action-buttons" }, opts.noCmd ? [btn] : [btn, cmd]), note]);
+    return h("div", { class: "action" }, [h("div", { class: "action-buttons" }, [btn]), note]);
   }
 
   // ------------------------------------------------------------ share links
