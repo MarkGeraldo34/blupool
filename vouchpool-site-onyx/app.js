@@ -487,9 +487,54 @@
     return box;
   }
 
+  // ------------------------------------------------------ homepage guide
+  // Flat illustrations drawn for Blupool: indigo, ochre and green on a pale panel.
+  var ART = {
+    post: '<svg viewBox="0 0 240 150" role="img" aria-label="A need with a proof stamp"><rect x="62" y="16" width="116" height="118" rx="12" fill="#fff" stroke="#243071" stroke-width="3"/><rect x="78" y="34" width="70" height="9" rx="4.500" fill="#243071"/><rect x="78" y="52" width="84" height="6" rx="3" fill="#c3c9e6"/><rect x="78" y="64" width="76" height="6" rx="3" fill="#c3c9e6"/><rect x="78" y="76" width="50" height="6" rx="3" fill="#c3c9e6"/><rect x="78" y="98" width="62" height="22" rx="11" fill="#f6e6b8" stroke="#e3a81c" stroke-width="2"/><path d="M88 109h8m4 0h22" stroke="#3b2a00" stroke-width="3" stroke-linecap="round"/><circle cx="168" cy="112" r="22" fill="#e3a81c"/><circle cx="168" cy="112" r="16" fill="none" stroke="#3b2a00" stroke-width="2" stroke-dasharray="3 3"/><path d="M160 112l6 6 11-13" fill="none" stroke="#3b2a00" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    lock: '<svg viewBox="0 0 240 150" role="img" aria-label="Coins going into a padlock"><path d="M92 66V50a28 28 0 0 1 56 0v16" fill="none" stroke="#243071" stroke-width="10" stroke-linecap="round"/><rect x="76" y="64" width="88" height="68" rx="14" fill="#243071"/><circle cx="120" cy="92" r="8" fill="#e3a81c"/><rect x="116.500" y="96" width="7" height="18" rx="3.500" fill="#e3a81c"/><g><circle cx="38" cy="50" r="15" fill="#e3a81c" stroke="#3b2a00" stroke-width="2"/><text x="38" y="56" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="16" fill="#3b2a00">G</text><circle cx="40" cy="92" r="15" fill="#e3a81c" stroke="#3b2a00" stroke-width="2"/><text x="40" y="98" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="16" fill="#3b2a00">G</text></g><path d="M62 72h-6m0 0l5-5m-5 5l5 5" fill="none" stroke="#3a4796" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><g fill="#c3c9e6"><rect x="182" y="40" width="34" height="8" rx="4"/><rect x="182" y="56" width="26" height="8" rx="4"/></g></svg>',
+    vouch: '<svg viewBox="0 0 240 150" role="img" aria-label="Verified members vouching"><g><circle cx="58" cy="50" r="16" fill="#3a4796"/><path d="M28 98a30 26 0 0 1 60 0z" fill="#3a4796"/><circle cx="120" cy="44" r="18" fill="#243071"/><path d="M86 98a34 30 0 0 1 68 0z" fill="#243071"/><circle cx="182" cy="50" r="16" fill="#3a4796"/><path d="M152 98a30 26 0 0 1 60 0z" fill="#3a4796"/></g><g fill="#167a45" stroke="#fff" stroke-width="3"><circle cx="76" cy="70" r="11"/><circle cx="141" cy="68" r="11"/><circle cx="200" cy="70" r="11" fill="#c3c9e6"/></g><path d="M71 70l4 4 7-8M136 68l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><rect x="34" y="116" width="172" height="12" rx="6" fill="#e8eaf5"/><rect x="34" y="116" width="116" height="12" rx="6" fill="#e3a81c"/></svg>',
+    release: '<svg viewBox="0 0 240 150" role="img" aria-label="Money released to the author"><path d="M30 78V64a20 20 0 0 1 38-8" fill="none" stroke="#243071" stroke-width="8" stroke-linecap="round"/><rect x="20" y="76" width="58" height="46" rx="10" fill="#243071"/><circle cx="49" cy="96" r="6" fill="#e3a81c"/><path d="M92 82h54m0 0l-10-10m10 10l-10 10" fill="none" stroke="#e3a81c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="112" cy="52" r="12" fill="#e3a81c" stroke="#3b2a00" stroke-width="2"/><text x="112" y="57.500" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="14" fill="#3b2a00">G</text><circle cx="188" cy="54" r="20" fill="#167a45"/><path d="M154 122a34 32 0 0 1 68 0z" fill="#167a45"/><circle cx="212" cy="38" r="12" fill="#fff" stroke="#167a45" stroke-width="3"/><path d="M206.500 38l4 4 7-8" fill="none" stroke="#167a45" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    back: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#f6e6b8"/><path d="M20 20h24M20 44h24M24 20c0 10 16 10 16 24M40 20c0 10-16 10-16 24" fill="none" stroke="#243071" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 44h16" stroke="#e3a81c" stroke-width="3.600" stroke-linecap="round"/></svg>'
+  };
+
+  function art(key) {
+    var el = h("span", { class: "g-art" });
+    el.innerHTML = ART[key];
+    return el;
+  }
+
+  function guide() {
+    var steps = [
+      ["post", "Post a need with proof", "Say what you need and attach a bill, letter or report. Everyone can read it."],
+      ["lock", "A donor locks money", "One donor at a time locks GNOT and picks how many vouches must happen."],
+      ["vouch", "Verified members vouch", "Only Telegram accounts at least 4 years old can vouch, once per post."],
+      ["release", "The money is released", "At the donor's number the funds go to the author." + (V3 ? " Blupool keeps 2% to run the app." : "") + " After two deposits the post closes."]
+    ];
+    var back = h("span", { class: "g-back-art" });
+    back.innerHTML = ART.back;
+    return h("section", { class: "guide", "aria-labelledby": "guide-h" }, [
+      h("div", { class: "guide-head" }, [
+        h("h2", { id: "guide-h", text: "How Blupool works" }),
+        h("p", { text: "Four steps from a need to money in the author's hands." })
+      ]),
+      h("ol", { class: "g-steps" }, steps.map(function (st, i) {
+        return h("li", { class: "g-card" }, [
+          art(st[0]),
+          h("span", { class: "g-n", text: String(i + 1) }),
+          h("h3", { text: st[1] }),
+          h("p", { text: st[2] })
+        ]);
+      })),
+      h("div", { class: "g-back" }, [
+        back,
+        h("p", {}, [h("strong", { text: "Not enough vouches? " }), "After 7 days the donor takes the money back. Nothing is lost."])
+      ])
+    ]);
+  }
+
   async function viewHome(token) {
     var wrap = h("div", {}, [
-      h("section", { class: "hero" }, [
+      h("section", { class: "hero tight" }, [
         h("div", { class: "hero-in" }, [
           h("div", {}, [
             h("h1", { text: "Help lands when people vouch." }),
@@ -503,11 +548,7 @@
         ])
       ]),
       h("div", { class: "wrap" }, [
-        h("ol", { class: "steps" }, [
-          h("li", {}, [h("span", { class: "n", text: "1" }), h("b", { text: "Post a need with proof" }), h("span", { text: "A bill, a letter, a report. Everyone can read it." })]),
-          h("li", {}, [h("span", { class: "n", text: "2" }), h("b", { text: "A donor locks money" }), h("span", { text: "One donor at a time picks how many vouches must happen before their money moves." })]),
-          h("li", {}, [h("span", { class: "n", text: "3" }), h("b", { text: "Vouchers confirm" }), h("span", { text: "Verified members vouch. At the donor's number the money is released and the next donor can step in. After two deposits the post closes." })])
-        ]),
+        guide(),
         h("section", { class: "section", "aria-labelledby": "open-h" }, [
           h("div", { class: "feed-head" }, [h("h2", { id: "open-h", text: "Open needs" }), h("p", { id: "feed-stats", class: "muted" })]),
           h("div", { id: "feed-slot", class: "muted", text: "Reading the chain…" })
