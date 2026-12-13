@@ -37,6 +37,15 @@
     return Number((ugnot / UG).toFixed(6)).toString() + " GNOT";
   }
 
+  // Blupool keeps 2% of each released deposit (newer realm only). The chain
+  // reports the exact fee when it has one; otherwise it is worked out the same way the realm does.
+  var FEE_BPS = 200;
+  function feeOf(d) {
+    var amount = typeof d === "number" ? d : d.amount;
+    if (typeof d === "object" && typeof d.fee === "number") return d.fee;
+    return V3 ? Math.floor(amount * FEE_BPS / 10000) : 0;
+  }
+
   function plural(n, one, many) {
     return n + " " + (n === 1 ? one : many);
   }
@@ -417,7 +426,7 @@
       var st = d.status;
       if (st === "active" && now > d.expires) st = "expired";
       var line;
-      if (st === "released") line = "Released to the author.";
+      if (st === "released") line = feeOf(d) > 0 ? "Released: " + gnot(d.amount - feeOf(d)) + " to the author, " + gnot(feeOf(d)) + " to Blupool." : "Released to the author.";
       else if (st === "reclaimed") line = "Returned to the donor.";
       else if (st === "expired") line = "Not released in time. The donor can take it back.";
       else if (opts.frozen && st === "active") line = "This post is frozen. The donor can take it back now.";
@@ -607,7 +616,7 @@
         checkIcon(),
         h("div", {}, [
           h("div", { class: "funded-amount", text: gnot(d.amount) + " released" }),
-          h("div", { class: "funded-meta", text: "From " + short(d.donor) + ", at " + plural(d.threshold, "vouch", "vouches") })
+          h("div", { class: "funded-meta", text: "From " + short(d.donor) + ", at " + plural(d.threshold, "vouch", "vouches") + (feeOf(d) > 0 ? ". The author received " + gnot(d.amount - feeOf(d)) + "." : "") })
         ])
       ]);
     });
@@ -874,11 +883,21 @@
     dlg.appendChild(h("h2", { id: "give-h", text: "Make a deposit" }));
     dlg.appendChild(h("p", { text: "Your money is locked here. It goes to the author when the post reaches your vouch count within 7 days. If it does not, you can take it back." }));
     dlg.appendChild(h("p", { class: "hint", text: "Open and read the proof before you deposit. The chain cannot check it for you." }));
+    var feeNote = h("p", { class: "fee-note", "aria-live": "polite" });
+    function drawFee() {
+      var ug = Math.round(Number(amt.value) * UG);
+      if (!V3 || !isFinite(ug) || ug < UG) { feeNote.textContent = V3 ? "Blupool keeps 2% of a released deposit. Nothing is taken if you take it back." : ""; return; }
+      var fee = feeOf(ug);
+      feeNote.textContent = "When it is released, 2% (" + gnot(fee) + ") goes to run Blupool and the author receives " + gnot(ug - fee) + ". Nothing is taken if you take it back.";
+    }
+    amt.addEventListener("input", drawFee);
+    drawFee();
     dlg.appendChild(h("div", { class: "split" }, [
       h("div", { class: "field" }, [h("label", { for: "amt", text: "Amount in GNOT" }), amt, h("p", { class: "hint", text: "At least 1 GNOT. You earn 1 point per whole GNOT once it is released." })]),
       h("div", { class: "field" }, [h("label", { for: "thr", text: "Release at this many vouches" }), thr,
         h("p", { class: "hint", text: "Must be above the current " + plural(p.vouches, "vouch", "vouches") + "." })])
     ]));
+    if (V3) dlg.appendChild(feeNote);
     dlg.appendChild(actionButtons("Lock funds", "Deposit", function () {
       var a = Number(amt.value), t = parseInt(thr.value, 10);
       var ug = Math.round(a * UG);
@@ -1081,44 +1100,84 @@
     }
   }
 
+  function shieldSeal() {
+    var el = h("span", { class: "vp-seal", "aria-hidden": "true" });
+    el.innerHTML = '<svg viewBox="0 0 48 48" width="34" height="34" focusable="false"><path d="M24 4l16 6v12c0 10-6.6 18.4-16 22C14.6 40.400 8 32 8 22V10z" fill="#e3a81c"/><path d="M16.500 24.500l5.200 5.200 10-11" fill="none" stroke="#3b2a00" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    return el;
+  }
+
   async function viewVerify() {
     app.textContent = "";
-    var status = h("p", { class: "muted", text: state.address ? "Checking your status…" : "Sign in to see your status." });
-    var page = h("div", { class: "page" }, [
-      h("h1", { text: "Become a voucher" }),
-      h("p", { class: "lead", text: "Only verified members can vouch. This keeps fake posts from vouching for themselves." }),
-      h("p", { text: "You need a Telegram account that is at least 4 years old. One Telegram account can verify one address, so nobody can vouch twice with spare accounts." }),
-      h("ol", {}, [
-        h("li", { text: "Open this site from our Telegram bot." }),
-        h("li", { text: "Create an account here, or sign in to the one you have." }),
-        h("li", { text: "Tap Verify with Telegram." }),
-        h("li", { text: "Your status below changes to verified." })
+    var status = h("p", { class: "vp-state", text: state.address ? "Checking your status…" : "Sign in to see your status." });
+    var chip = h("span", { class: "chip", text: "Not verified" });
+    var steps = [
+      ["Open Blupool from our Telegram bot", "Verification only works inside Telegram."],
+      ["Sign in or create your account", "Use the same account you will vouch with."],
+      ["Tap Verify with Telegram", "A small server function checks Telegram's signed login."],
+      ["Your status turns verified", "The chain marks your address as eligible to vouch."]
+    ];
+    var track = h("ol", { class: "vp-steps" }, steps.map(function (st, i) {
+      return h("li", {}, [
+        h("span", { class: "vp-n", text: String(i + 1) }),
+        h("div", {}, [h("strong", { text: st[0] }), h("span", { text: st[1] })])
+      ]);
+    }));
+    var note = h("details", { class: "vp-note" }, [
+      h("summary", {}, [h("strong", { text: "Note" }), chevron()]),
+      h("p", { text: "Telegram does not publish account creation dates, so the age check is an estimate based on your account number. The chain stores only a scrambled code of your Telegram ID, never your name or number." })
+    ]);
+    var card = h("div", { class: "vp-card" }, [
+      h("div", { class: "vp-card-head" }, [h("h2", { text: "Your status" }), chip]),
+      status
+    ]);
+    var page = h("div", { class: "vp-page" }, [
+      h("header", { class: "vp-head" }, [
+        h("div", { class: "vp-head-in" }, [
+          shieldSeal(),
+          h("div", {}, [
+            h("h1", { text: "Become a voucher" }),
+            h("p", { text: "Only verified members can vouch. This keeps fake posts from vouching for themselves." })
+          ])
+        ])
       ]),
-      h("p", { class: "hint", text: "Telegram does not publish account creation dates, so the age check is an estimate based on your account number. The chain stores only a scrambled code of your Telegram ID, never your name or number." }),
-      h("div", { class: "panel" }, [h("h2", { text: "Your status" }), status])
+      h("div", { class: "vp-body" }, [
+        h("section", { class: "vp-main" }, [
+          h("ul", { class: "vp-facts" }, [
+            h("li", {}, [h("strong", { text: "4+ years" }), h("span", { text: "Your Telegram account must be at least 4 years old." })]),
+            h("li", {}, [h("strong", { text: "1 to 1" }), h("span", { text: "One Telegram account verifies one address, so nobody vouches twice with spare accounts." })])
+          ]),
+          h("h2", { class: "vp-sub", text: "How to verify" }),
+          track,
+          note
+        ]),
+        h("aside", { class: "vp-side" }, [card])
+      ])
     ]);
     app.appendChild(page);
-    var panel = page.querySelector(".panel");
+    var panel = card;
+
+    function setChip(kind, text) { chip.className = "chip" + (kind ? " " + kind : ""); chip.textContent = text; }
 
     if (!state.address) {
-      panel.appendChild(h("p", {}, [h("a", { class: "btn", href: "#/account", text: "Sign in or create an account" })]));
+      panel.appendChild(h("p", {}, [h("a", { class: "btn wide", href: "#/account", text: "Sign in or create an account" })]));
       return;
     }
-    panel.appendChild(h("p", { class: "muted", text: state.address }));
+    panel.appendChild(h("p", { class: "vp-addr", text: state.address }));
     await refreshMe();
     drawWallet();
     var verified = !!(state.me && state.me.eligible);
     status.textContent = state.me ? (verified ? "Verified. You can vouch." : "Not verified yet.") : "Could not read your status from the chain.";
-    if (verified) return;
+    if (verified) { setChip("ok", "Verified"); card.classList.add("is-ok"); return; }
+    if (!state.me) setChip("warn", "Unknown");
 
     if (inTelegram()) {
-      var note = h("p", { class: "form-note", "aria-live": "polite" });
-      var btn = h("button", { class: "btn", type: "button", text: "Verify with Telegram" });
-      btn.addEventListener("click", function () { verifyWithTelegram(btn, note); });
-      panel.appendChild(h("div", { class: "action" }, [btn, note]));
+      var msg = h("p", { class: "form-note", "aria-live": "polite" });
+      var btn = h("button", { class: "btn wide", type: "button", text: "Verify with Telegram" });
+      btn.addEventListener("click", function () { verifyWithTelegram(btn, msg); });
+      panel.appendChild(h("div", { class: "action" }, [btn, msg]));
     } else if (C.verifierUrl) {
-      panel.appendChild(h("p", { text: "Verification happens inside Telegram. Open the bot, then come back to this page from there." }));
-      panel.appendChild(h("p", {}, [h("a", { class: "btn", href: C.verifierUrl, target: "_blank", rel: "noopener noreferrer", text: "Open the bot in Telegram" })]));
+      panel.appendChild(h("p", { class: "hint", text: "Verification happens inside Telegram. Open the bot, then come back to this page from there." }));
+      panel.appendChild(h("p", {}, [h("a", { class: "btn wide", href: C.verifierUrl, target: "_blank", rel: "noopener noreferrer", text: "Open the bot in Telegram" })]));
     } else {
       panel.appendChild(h("p", { class: "hint", text: "The Telegram bot has not been set up yet." }));
     }
