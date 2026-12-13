@@ -2,5 +2,8 @@
   "name": "vouchpool-site",
   "private": true,
   "version": "1.0.0",
-  "description": "Vouch Pool website and verifier function. The Gno client is bundled in api/_gno.js, so nothing is installed at build time."
+  "description": "Vouch Pool website and verifier function. The Gno client is bundled in api/_gno.js, so nothing is installed at build time.",
+  "dependencies": {
+    "@vercel/analytics": "^1.4.1"
+  }
 }
