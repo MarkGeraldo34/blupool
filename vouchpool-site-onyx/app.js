@@ -785,8 +785,16 @@
         }
       } catch (e) { result.className = "seal-result bad"; result.textContent = (e && e.message) || "Could not read that file."; }
     });
-    out.appendChild(h("div", { class: "seal-check" }, [
-      h("label", { for: "seal-file", text: "Check a document you were shown" }), pick, result
+    out.appendChild(h("div", { class: "doc-check" }, [
+      h("div", { class: "dc-head" }, [h("strong", { text: "Check the document" }), h("span", { class: "chip warn", text: "Before you vouch or deposit" })]),
+      h("ol", { class: "dc-steps" }, [
+        h("li", {}, [h("span", { class: "vp-n", text: "1" }), h("span", { text: "Open the proof link and download the file." })]),
+        h("li", {}, [h("span", { class: "vp-n", text: "2" }), h("span", {}, ["Choose that file here. ", h("em", { text: "It stays on your device." })])]),
+        h("li", {}, [h("span", { class: "vp-n", text: "3" }), h("span", { text: "Go ahead only if it says the file matches." })])
+      ]),
+      h("label", { class: "dc-pick", for: "seal-file" }, [h("span", { text: "Choose the downloaded file" }), pick]),
+      result,
+      h("p", { class: "hint", text: "Author? Attach the same file you linked when you post, and keep a copy for vouchers." })
     ]));
     if (isAuthor && !p.locked && !p.closed) out.appendChild(editProofButton(p));
     return out;
@@ -834,6 +842,44 @@
     return box;
   }
 
+  // Appeals: the author of a frozen post can ask for a review once; the reviewer decides.
+  function appealBlock(p, isAuthor, me) {
+    if (typeof p.appeal !== "string") return null; // the connected realm has no appeals
+    var kids = [];
+    if (p.appeal === "pending") {
+      kids.push(h("p", { class: "appeal-line", text: "Appeal sent. A reviewer will decide." }));
+      if (p.appealReason) kids.push(h("p", { class: "appeal-quote", text: "“" + p.appealReason + "”" }));
+      if (me && p.reviewer && me === p.reviewer) {
+        kids.push(h("div", { class: "appeal-actions" }, [
+          actionButtons("Uphold appeal", "ResolveAppeal", [p.id, true], 0, route, { cls: "small", done: "Appeal upheld. The post is unfrozen." }),
+          actionButtons("Deny appeal", "ResolveAppeal", [p.id, false], 0, route, { cls: "small ghost", done: "Appeal denied." })
+        ]));
+      }
+    } else if (p.appeal === "denied") {
+      kids.push(h("p", { class: "appeal-line", text: "Appeal denied. This post stays frozen." }));
+    } else if (p.appeal === "none" && isAuthor) {
+      var reason = h("textarea", { id: "ap-r", maxlength: "300", rows: "4", "aria-label": "Why this post should be unfrozen", placeholder: "Explain what the reports got wrong. A reviewer will read this." });
+      var count = h("span", { class: "np-count", "aria-hidden": "true", text: "0 / 300" });
+      reason.addEventListener("input", function () { count.textContent = reason.value.length + " / 300"; });
+      var dlg = h("dialog", { class: "sheet", "aria-labelledby": "ap-h" }, [
+        h("h2", { id: "ap-h", text: "Appeal this freeze" }),
+        h("p", { text: "Tell the reviewer why this post should be unfrozen. You can appeal once." }),
+        h("div", { class: "field" }, [reason, h("div", { class: "np-meta" }, [count])]),
+        h("p", { class: "hint", text: "If the appeal is upheld, the post opens again and the reports are cleared. The same people cannot report it twice, so it takes two new reports to freeze it again, and that cannot be appealed. Donors can still take their deposits back while you wait." }),
+        actionButtons("Send appeal", "Appeal", function () {
+          var r = reason.value.trim();
+          if (!r) return { error: "Write a reason for the appeal." };
+          return { func: "Appeal", args: [p.id, r], send: 0 };
+        }, 0, function () { if (dlg.close) dlg.close(); route(); }, { done: "Appeal sent. It can take a few seconds to show up." }),
+        h("button", { class: "btn small ghost", type: "button", text: "Cancel", onclick: function () { dlg.close(); } })
+      ]);
+      dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+      kids.push(h("button", { class: "btn small appeal-btn", type: "button", text: "Appeal this freeze", onclick: function () { openSheet(dlg); } }));
+      kids.push(dlg);
+    }
+    return kids.length ? h("div", { class: "appeal" }, kids) : null;
+  }
+
   async function viewPost(id, token) {
     app.textContent = "";
     var page = h("div", { class: "page wide" }, [h("p", { class: "muted", text: "Reading the chain…" })]);
@@ -871,8 +917,11 @@
     if (p.frozen) {
       col.appendChild(h("div", { class: "frozen", role: "alert" }, [
         h("strong", { text: "Frozen after " + plural(p.flags, "report", "reports") }),
-        h("p", { text: "Nothing on this post will be released. Donors can take their deposits back now." })
+        h("p", { text: "Nothing on this post will be released. Donors can take their deposits back now." }),
+        appealBlock(p, isAuthor, me)
       ]));
+    } else if (p.appeal === "upheld") {
+      col.appendChild(h("div", { class: "appeal-ok", role: "status" }, [checkIcon(), h("span", { text: "Appeal upheld: this post was unfrozen after review." })]));
     }
     if (prior) col.appendChild(prior);
     col.appendChild(h("p", { class: "post-body", text: p.body }));
@@ -1014,7 +1063,7 @@
     var proof = h("input", { id: "p", type: "text", maxlength: "500", autocomplete: "off", placeholder: "https://…" });
     var reason = !state.address ? "Sign in to post." : "";
     var docHash = "";
-    var docNote = h("p", { class: "hint", "aria-live": "polite", text: "Attach the bill, letter or photo. It stays on your device: only its fingerprint (SHA-256) is saved on the chain, so nobody can swap the document later." });
+    var docNote = h("p", { class: "hint", "aria-live": "polite", text: "Attach the same file the link opens. It stays on your device, and only its fingerprint is saved." });
     var docFile = h("input", { id: "pd", type: "file" });
     docFile.addEventListener("change", async function () {
       docHash = "";
@@ -1053,6 +1102,19 @@
     }
     [title, body, proof].forEach(function (el) { el.addEventListener("input", drawPreview); });
 
+    function linkHelp() {
+      return h("details", { class: "link-help" }, [
+        h("summary", {}, [h("strong", { text: "How to turn a document into a link" }), chevron()]),
+        h("ul", {}, [
+          h("li", {}, [h("b", { text: "Google Drive: " }), "upload the file, choose Share, set \"Anyone with the link\", copy the link."]),
+          h("li", {}, [h("b", { text: "Dropbox: " }), "upload the file, choose Share, then Create link."]),
+          h("li", {}, [h("b", { text: "GitHub: " }), "add the file to a public repository and copy the file's link."]),
+          h("li", {}, [h("b", { text: "IPFS (Pinata): " }), "upload the file and copy its gateway link."])
+        ]),
+        h("p", { class: "hint", text: "Open the link in a private window first to make sure anyone can see it." })
+      ]);
+    }
+
     var plusSeal = h("span", { class: "vp-seal", "aria-hidden": "true" });
     plusSeal.innerHTML = '<svg viewBox="0 0 48 48" width="34" height="34" focusable="false"><rect x="9" y="6" width="30" height="36" rx="6" fill="#e3a81c"/><path d="M24 15v18M15 24h18" stroke="#3b2a00" stroke-width="3.600" stroke-linecap="round" fill="none"/></svg>';
 
@@ -1070,7 +1132,8 @@
 
     var proofKids = [
       h("div", { class: "field" }, [h("label", { for: "p", text: V3 ? "Proof link" : "Link or hash" }), proof,
-        h("p", { class: "hint", text: V3 ? "Where people can see the document, such as a shared photo or PDF. Up to 500 characters." : "A link to a bill, letter, report or photo, or a hash of a document. Up to 500 characters. Everyone can see it." })])
+        h("p", { class: "hint", text: V3 ? "A link that opens the original file, the same one you attach below. Upload photos as files, not through a chat app." : "A link to a bill, letter, report or photo, or a hash of a document. Everyone can see it." }),
+        linkHelp()])
     ];
     if (V3) proofKids.push(h("div", { class: "field" }, [h("label", { for: "pd", text: "Proof document" }), docFile, docNote]));
 

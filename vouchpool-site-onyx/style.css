@@ -550,3 +550,33 @@ details[open] > summary .chev::before { transform: translateY(1px) rotate(-135de
 .vp-steps strong a:hover { color: var(--ink); }
 
 .g-back { margin: 28px 0 8px; }
+
+/* ---- Appeals ---- */
+.appeal { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #e2b184; display: grid; gap: 8px; }
+.appeal-line { font-weight: 700; }
+.appeal-quote { font-style: italic; color: #6b3a10; overflow-wrap: anywhere; }
+.appeal-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.appeal-actions .action { display: inline-block; }
+.appeal-btn { justify-self: start; }
+.appeal-ok { display: flex; align-items: center; gap: 10px; background: var(--ok-soft); border: 1.5px solid var(--ok-line); border-radius: 12px; padding: 10px 14px; margin: 0 0 22px; max-width: 62ch; color: var(--ok); font-weight: 700; }
+.sheet textarea { width: 100%; }
+
+/* ---- Proof link help and the document check ---- */
+.link-help { margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: var(--bg); }
+.link-help > summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--indigo); width: fit-content; max-width: 100%; }
+.link-help > summary::-webkit-details-marker { display: none; }
+.link-help > summary strong { font: 700 0.95rem/1.3 var(--display); }
+.link-help > summary:focus-visible { outline: 3px solid var(--ochre); outline-offset: 4px; border-radius: 6px; }
+.link-help ul { margin: 10px 0 6px; padding-left: 1.1rem; display: grid; gap: 6px; font-size: 0.93rem; color: var(--muted); }
+.link-help b { color: var(--ink); }
+.link-help .hint { margin: 6px 0 0; }
+.doc-check { margin-top: 16px; border: 1.5px solid #ecd18a; background: #fbf1d3; border-radius: 14px; padding: 14px 16px; display: grid; gap: 12px; color: var(--ochre-ink); }
+.dc-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.dc-head strong { font: 800 1.05rem/1.3 var(--display); }
+.dc-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.dc-steps li { display: flex; align-items: flex-start; gap: 10px; font-size: 0.95rem; }
+.dc-steps .vp-n { width: 26px; height: 26px; font-size: 0.85rem; background: var(--ochre); }
+.dc-pick { display: grid; gap: 6px; font-weight: 700; font-size: 0.95rem; }
+.dc-pick input { width: 100%; background: #fff; border-radius: 10px; }
+.doc-check .hint { margin: 0; color: #6b5420; }
+.doc-check .seal-result { margin: 0; }
