@@ -503,6 +503,16 @@
     return el;
   }
 
+  // The safety-net note sits under the Open needs list.
+  function backNote() {
+    var art2 = h("span", { class: "g-back-art" });
+    art2.innerHTML = ART.back;
+    return h("div", { class: "g-back" }, [
+      art2,
+      h("p", {}, [h("strong", { text: "Not enough vouches? " }), "After 7 days the donor takes the money back. Nothing is lost."])
+    ]);
+  }
+
   function guide() {
     var steps = [
       ["post", "Post a need with proof", "Say what you need and attach a bill, letter or report. Everyone can read it."],
@@ -510,8 +520,6 @@
       ["vouch", "Verified members vouch", "Only Telegram accounts at least 4 years old can vouch, once per post."],
       ["release", "The money is released", "At the donor's number the funds go to the author." + (V3 ? " Blupool keeps 2% to run the app." : "") + " After two deposits the post closes."]
     ];
-    var back = h("span", { class: "g-back-art" });
-    back.innerHTML = ART.back;
     var toggle = h("button", { class: "guide-toggle", type: "button", "aria-expanded": "false", "aria-controls": "guide-body", "aria-label": "Show how Blupool works" }, [chevron()]);
     var sec = h("section", { class: "guide", "aria-labelledby": "guide-h" }, [
       h("div", { class: "guide-head" }, [
@@ -529,11 +537,7 @@
             h("h3", { text: st[1] }),
             h("p", { text: st[2] })
           ]);
-        })),
-        h("div", { class: "g-back" }, [
-          back,
-          h("p", {}, [h("strong", { text: "Not enough vouches? " }), "After 7 days the donor takes the money back. Nothing is lost."])
-        ])
+        }))
       ])
     ]);
     toggle.addEventListener("click", function () {
@@ -572,7 +576,8 @@
         h("section", { class: "section", "aria-labelledby": "open-h" }, [
           h("div", { class: "feed-head" }, [h("h2", { id: "open-h", text: "Open needs" }), h("p", { id: "feed-stats", class: "feed-stats" })]),
           h("div", { id: "feed-slot", class: "muted", text: "Reading the chain…" })
-        ])
+        ]),
+        backNote()
       ])
     ]);
     app.textContent = "";

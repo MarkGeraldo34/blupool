@@ -548,3 +548,5 @@ details[open] > summary .chev::before { transform: translateY(1px) rotate(-135de
 
 .vp-steps strong a { color: var(--indigo); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
 .vp-steps strong a:hover { color: var(--ink); }
+
+.g-back { margin: 28px 0 8px; }
