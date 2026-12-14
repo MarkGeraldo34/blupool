@@ -11,7 +11,7 @@ Blupool is the website. Vouch Pool is the name of the realm (the smart contract)
 | | |
 |---|---|
 | Website | https://blupool.vercel.app |
-| Realm (Onyx testnet, chain ID `onyx-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool6` |
+| Realm (Onyx testnet, chain ID `onyx-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool7` |
 | Demo video | _add link_ |
 | Source | https://github.com/MarkGeraldo34/blupool |
 
@@ -27,7 +27,7 @@ Blupool is the website. Vouch Pool is the name of the realm (the smart contract)
 
 Blupool keeps **2% of every deposit that is released** to cover running the app. The fee is taken in the same transaction as the release, rounded down (a 1 GNOT deposit pays 0.02 GNOT, so the author receives 0.98 GNOT). It applies only to released deposits: a deposit that expires, is reclaimed, or is returned because a post was frozen pays no fee.
 
-The fee goes to a treasury address set in the realm. It starts as the deployer's address, and only the treasury address can change it (`SetTreasury`). The realm exposes `Treasury()` and `FeesPaid()`, and the `Released` event includes the fee, so anyone can check where the fees went. The fee is in the current realm (`vouchpool6`); the earlier v2 realm (`vouchpool2`) has no fee.
+The fee goes to a treasury address set in the realm. It starts as the deployer's address, and only the treasury address can change it (`SetTreasury`). The realm exposes `Treasury()` and `FeesPaid()`, and the `Released` event includes the fee, so anyone can check where the fees went. The fee is in the current realm (`vouchpool7`) and in `vouchpool6`; the earliest v2 realm (`vouchpool2`) has no fee.
 
 ### Points: a future use case
 
@@ -43,7 +43,7 @@ The site shows and enforces these rules: a post takes **one deposit at a time**,
 
 Where the rules are enforced:
 
-| Rule | Earlier realm (`vouchpool2`) | Current realm (`vouchpool6`) |
+| Rule | Earliest realm (`vouchpool2`) | Current realm (`vouchpool7`) |
 |---|---|---|
 | One deposit waiting at a time | Website only | On chain |
 | Post closes after 2 released deposits | Website only | On chain |
@@ -72,7 +72,7 @@ The chain cannot check whether a proof is true. It sees a link or a hash. So the
 
 ### Built into the current realm and the website
 
-These are in the newer realm (`vouchpool6`) and the website, and are tested in the realm's unit tests and in a browser against sample data. They are switched on with `realmV3: true` in `config.js`, which is how the site is configured for `vouchpool6`.
+These are in the current realm (`vouchpool7`, and `vouchpool6`) and the website, and are tested in the realm's unit tests and in a browser against sample data. They are switched on with `realmV3: true` in `config.js`, which is how the site is configured for `vouchpool7`.
 
 | Protection | How it works |
 |---|---|
@@ -81,6 +81,20 @@ These are in the newer realm (`vouchpool6`) and the website, and are tested in t
 | **Proof fingerprint** | When posting, the author attaches the proof document. The browser computes its SHA-256 and the realm stores it. The document itself is never uploaded, and the fingerprint can never change. |
 | **Check a document** | Anyone can drop the file they were shown onto the post page and see whether it matches the author's fingerprint. |
 | **Proof link lock** | The author can fix the proof link only until the first vouch or deposit. After that the realm refuses changes, so the link cannot be swapped once people have relied on it. |
+
+### Appeals
+
+A frozen post can be appealed. This is in the current realm (`vouchpool7`) and the website. The website shows appeals only when the connected realm supports them, so it also works with `vouchpool6`.
+
+| Step | What happens |
+|---|---|
+| **Appeal** | Only the author of a frozen post can appeal, once, with a reason of up to 300 characters. Donors can still take their deposits back while the appeal waits. |
+| **Review** | The reviewer is the verifier address. It cannot decide an appeal on its own post. It can uphold or deny. |
+| **Upheld** | The post is unfrozen and the reports are cleared. A post that closed only because every deposit was taken back opens again, unless its author has started another post since. |
+| **Denied** | The post stays frozen for good. |
+| **Reports after an upheld appeal** | The people who already reported cannot report again, so it takes two new reports to freeze the post a second time. That second freeze cannot be appealed. |
+
+The reviewer is a single trusted address, the same one that verifies vouchers, so this is a human decision and not a trustless one. A later version could use a panel of verified vouchers instead.
 
 ### Ideas not built yet
 
@@ -116,22 +130,22 @@ More detail: `vouchpool-site/README-site.md` (site) and `vouchpool-site/SETUP-TE
 
 Tested:
 
-- The realm's unit tests (`gno test .`) pass for `vouchpool6`, including the 2% fee calculation.
+- The realm's unit tests (`gno test .`) pass for `vouchpool7`, including the 2% fee calculation and the appeal rules.
 - The site was exercised in a headless browser against sample data: creating and restoring an account, posting, the vouch checklist, the deposit form, author history, share links, search and filters, at phone and desktop widths.
 - The Telegram login check has 11 automated tests.
 - A need was posted from the website's built-in account to the Onyx testnet on the earlier v2 realm.
-- `vouchpool6` is deployed on the testnet and returns its page when queried.
+- `vouchpool6` and `vouchpool7` are deployed on the testnet and return their page when queried.
 
 Not yet confirmed end to end:
 
 - The Telegram verifier against the live bot, including the final marking of an address as eligible.
-- A full donor, voucher and release cycle on the live testnet with real accounts, including the 98% / 2% split on `vouchpool6`.
+- A full donor, voucher and release cycle on the live testnet with real accounts, including the 98% / 2% split and an appeal being filed and decided on `vouchpool7`.
 - The 4-year age check uses an estimated Telegram ID cutoff that is set in an environment variable. It is an approximation, not an official figure.
 
 ## Known issues
 
-- **New packages take time to become readable on Onyx.** Packages deployed to Onyx go through a review queue (GPAS). While a package waits, the indexer shows the deployment as successful but queries return "package not found". `vouchpool6` has passed this step. The earlier test deployments `vouchpool3`, `vouchpool4`, `vouchpool5` and `probe1` were made from the same code while the queue was paused and can be ignored.
-- Vouchers verified on `vouchpool2` do not carry over to `vouchpool6`, because eligibility is stored per realm. Vouchers verify again on the current realm.
+- **New packages take time to become readable on Onyx.** Packages deployed to Onyx go through a review queue (GPAS). While a package waits, the indexer shows the deployment as successful but queries return "package not found". `vouchpool6` and `vouchpool7` have passed this step. `vouchpool6` (same code without appeals) stays deployed as a fallback. The earlier test deployments `vouchpool3`, `vouchpool4`, `vouchpool5` and `probe1` can be ignored.
+- Vouchers verified on an earlier realm do not carry over to `vouchpool7`, because eligibility is stored per realm. Vouchers verify again on the current realm.
 - The Onyx RPC nodes are sometimes slow or return 502 errors. The site retries and falls back to a second node.
 
 ## Run it yourself
