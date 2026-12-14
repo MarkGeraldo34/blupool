@@ -512,24 +512,44 @@
     ];
     var back = h("span", { class: "g-back-art" });
     back.innerHTML = ART.back;
-    return h("section", { class: "guide", "aria-labelledby": "guide-h" }, [
+    var toggle = h("button", { class: "guide-toggle", type: "button", "aria-expanded": "false", "aria-controls": "guide-body", "aria-label": "Show how Blupool works" }, [chevron()]);
+    var sec = h("section", { class: "guide", "aria-labelledby": "guide-h" }, [
       h("div", { class: "guide-head" }, [
-        h("h2", { id: "guide-h", text: "How Blupool works" }),
+        h("div", { class: "guide-title" }, [
+          h("h2", { id: "guide-h", text: "How Blupool works" }),
+          toggle
+        ]),
         h("p", { text: "Four steps from a need to money in the author's hands." })
       ]),
-      h("ol", { class: "g-steps" }, steps.map(function (st, i) {
-        return h("li", { class: "g-card" }, [
-          art(st[0]),
-          h("span", { class: "g-n", text: String(i + 1) }),
-          h("h3", { text: st[1] }),
-          h("p", { text: st[2] })
-        ]);
-      })),
-      h("div", { class: "g-back" }, [
-        back,
-        h("p", {}, [h("strong", { text: "Not enough vouches? " }), "After 7 days the donor takes the money back. Nothing is lost."])
+      h("div", { class: "guide-body", id: "guide-body" }, [
+        h("ol", { class: "g-steps" }, steps.map(function (st, i) {
+          return h("li", { class: "g-card" }, [
+            art(st[0]),
+            h("span", { class: "g-n", text: String(i + 1) }),
+            h("h3", { text: st[1] }),
+            h("p", { text: st[2] })
+          ]);
+        })),
+        h("div", { class: "g-back" }, [
+          back,
+          h("p", {}, [h("strong", { text: "Not enough vouches? " }), "After 7 days the donor takes the money back. Nothing is lost."])
+        ])
       ])
     ]);
+    toggle.addEventListener("click", function () {
+      var open = sec.classList.toggle("is-open");
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      toggle.setAttribute("aria-label", (open ? "Hide" : "Show") + " how Blupool works");
+    });
+    return sec;
+  }
+
+  // A round badge with the first letters of the address, in one of five brand-friendly colours.
+  function avatar(addr) {
+    var a = String(addr || "").replace(/^g1/, "");
+    var sum = 0;
+    for (var i = 0; i < a.length; i++) sum = (sum + a.charCodeAt(i) * (i + 3)) % 997;
+    return h("span", { class: "av av" + (sum % 5), "aria-hidden": "true", text: (a.slice(0, 2) || "?").toUpperCase() });
   }
 
   async function viewHome(token) {
@@ -550,7 +570,7 @@
       h("div", { class: "wrap" }, [
         guide(),
         h("section", { class: "section", "aria-labelledby": "open-h" }, [
-          h("div", { class: "feed-head" }, [h("h2", { id: "open-h", text: "Open needs" }), h("p", { id: "feed-stats", class: "muted" })]),
+          h("div", { class: "feed-head" }, [h("h2", { id: "open-h", text: "Open needs" }), h("p", { id: "feed-stats", class: "feed-stats" })]),
           h("div", { id: "feed-slot", class: "muted", text: "Reading the chain…" })
         ])
       ])
@@ -574,7 +594,7 @@
       }
       var filter = "all", query = "";
       var list = h("div", {});
-      var search = h("input", { id: "q", type: "search", placeholder: "Search by title, address or post number", autocomplete: "off", "aria-label": "Search needs" });
+      var search = h("input", { id: "q", type: "search", placeholder: "Search needs", autocomplete: "off", "aria-label": "Search needs" });
       var chips = [
         ["all", "All"],
         ["vouch", "Need vouches"],
@@ -600,34 +620,44 @@
         }
         var ul = h("ul", { class: "feed" });
         shown.forEach(function (p) {
+          var st = p.closed ? "closed" : p.frozen ? "frozen" : p.live > 0 ? "waiting" : p.released > 0 ? "funded" : "open";
+          var label = { closed: "Closed", frozen: "Frozen", waiting: "Deposit waiting", funded: "Open", open: "Open" }[st];
+          var pips = h("span", { class: "pips", role: "img", "aria-label": (p.released || 0) + " of 2 deposits released" }, [
+            h("i", { class: "pip" + (p.released > 0 ? " on" : "") }), h("i", { class: "pip" + (p.released > 1 ? " on" : "") })
+          ]);
           ul.appendChild(h("li", {}, [
-            h("a", { class: "need", href: "#/post/" + p.id }, [
-              h("span", { class: "need-title", text: p.title }),
+            h("a", { class: "need", href: "#/post/" + p.id, "data-state": st }, [
+              avatar(p.author),
+              h("span", { class: "need-main" }, [
+                h("span", { class: "need-top" }, [h("span", { class: "need-id", text: "#" + p.id }), h("span", { class: "need-state", text: label })]),
+                h("span", { class: "need-title", text: p.title }),
+                h("span", { class: "need-meta", text: short(p.author) + " · " + ago(p.created, data.now) })
+              ]),
               h("span", { class: "need-count" }, [h("strong", { text: String(p.vouches) }), h("span", { text: p.vouches === 1 ? "vouch" : "vouches" })]),
-              h("span", { class: "need-meta" }, [
-                h("span", { class: "chip", text: "#" + p.id }),
-                short(p.author) + ", " + ago(p.created, data.now),
-                p.closed ? h("span", { class: "chip", text: "Closed" })
-                  : p.frozen ? h("span", { class: "chip warn", text: "Frozen" })
-                  : p.live > 0 ? h("span", { class: "chip open", text: "Deposit waiting" })
-                  : h("span", { class: "chip open", text: "Open for a deposit" }),
-                p.released > 0 ? h("span", { class: "chip", text: p.released + " of 2 funded" }) : null
-              ])
+              h("span", { class: "need-foot" }, [pips, h("span", { text: (p.released || 0) + " of 2 funded" })])
             ])
           ]));
         });
         list.appendChild(ul);
       }
+      function countFor(key) {
+        var keep = filter; filter = key; var q = query; query = "";
+        var n = data.posts.filter(matches).length;
+        filter = keep; query = q;
+        return n;
+      }
       function drawChips() {
         chipRow.textContent = "";
         chips.forEach(function (c) {
-          chipRow.appendChild(h("button", { class: "filter", type: "button", text: c[1], "aria-pressed": filter === c[0] ? "true" : "false",
-            onclick: function () { filter = c[0]; drawChips(); drawList(); } }));
+          chipRow.appendChild(h("button", { class: "filter", type: "button", "aria-pressed": filter === c[0] ? "true" : "false",
+            onclick: function () { filter = c[0]; drawChips(); drawList(); } }, [c[1], h("span", { class: "filter-n", text: String(countFor(c[0])) })]));
         });
       }
       search.addEventListener("input", function () { query = search.value.trim(); drawList(); });
       drawChips();
-      slot.appendChild(h("div", { class: "finder" }, [search, chipRow]));
+      var mag = h("span", { class: "search-ico", "aria-hidden": "true" });
+      mag.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" focusable="false"><circle cx="10.500" cy="10.500" r="6.500" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="M15.500 15.500L21 21" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></svg>';
+      slot.appendChild(h("div", { class: "finder" }, [h("label", { class: "search", for: "q" }, [mag, search]), chipRow]));
       slot.appendChild(list);
       drawList();
     } catch (e) {
