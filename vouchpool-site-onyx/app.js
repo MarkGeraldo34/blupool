@@ -376,6 +376,14 @@
   }
 
   var V3 = !!C.realmV3;
+  // Name, contact and funding goal: needs the realm that stores them (vouchpool8 or newer).
+  var DETAILS = !!C.postDetails;
+
+  function okContact(c) {
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) return true;
+    var d = c.replace(/\D/g, "");
+    return /^\+?[\d\s().-]+$/.test(c) && d.length >= 7 && d.length <= 15;
+  }
 
   // SHA-256 of a file, as 64 lowercase hex characters. It is computed in the browser,
   // so the document itself is never uploaded anywhere.
@@ -639,7 +647,7 @@
                 h("span", { class: "need-meta", text: short(p.author) + " · " + ago(p.created, data.now) })
               ]),
               h("span", { class: "need-count" }, [h("strong", { text: String(p.vouches) }), h("span", { text: p.vouches === 1 ? "vouch" : "vouches" })]),
-              h("span", { class: "need-foot" }, [pips, h("span", { text: (p.released || 0) + " of 2 funded" })])
+              h("span", { class: "need-foot" }, [pips, h("span", { text: (p.released || 0) + " of 2 funded" + (typeof p.goal === "number" && p.goal > 0 ? " · " + gnot(p.raised || 0) + " of " + gnot(p.goal) : "") })])
             ])
           ]));
         });
@@ -913,7 +921,25 @@
     col.appendChild(h("p", { class: "post-id" }, [h("span", { class: "chip", text: "Post #" + p.id })]));
     var prior = priorNote(p, released, live, now);
     col.appendChild(h("h1", { class: "post-title", text: p.title }));
-    col.appendChild(h("p", { class: "byline", text: "Posted by " + short(p.author) + ", " + ago(p.created, now) + (p.closed ? ". Closed." : "") }));
+    col.appendChild(h("p", { class: "byline", text: "Posted by " + (p.name || short(p.author)) + ", " + ago(p.created, now) + (p.closed ? ". Closed." : "") }));
+    if (p.contact) {
+      var cHref = /@/.test(p.contact) ? "mailto:" + p.contact : "tel:" + p.contact.replace(/[^\d+]/g, "");
+      col.appendChild(h("p", { class: "contact-line" }, [
+        h("span", { text: "Contact: " }), h("a", { href: cHref, text: p.contact }),
+        h("span", { class: "contact-hint", text: "Use this to check the author is real before you vouch or deposit." })
+      ]));
+    }
+    if (typeof p.goal === "number" && p.goal > 0) {
+      var pct = Math.max(0, Math.min(100, Math.round((p.raised || 0) * 100 / p.goal)));
+      var left = typeof p.remaining === "number" ? p.remaining : p.goal - (p.raised || 0);
+      col.appendChild(h("div", { class: "goal" }, [
+        h("div", { class: "goal-top" }, [h("strong", { text: gnot(p.raised || 0) + " of " + gnot(p.goal) }), h("span", { text: pct + "%" })]),
+        h("div", { class: "goal-bar", role: "img", "aria-label": pct + " percent of the goal released" }, [h("i", { style: "width:" + pct + "%" })]),
+        h("p", { class: "goal-note", text: left <= 0 ? "The goal has been reached."
+          : (p.raised || 0) > 0 ? gnot(left) + " is reserved for the second donor, who gives exactly that."
+          : gnot(left) + " still needed. One donor can give up to that." })
+      ]));
+    }
     if (p.frozen) {
       col.appendChild(h("div", { class: "frozen", role: "alert" }, [
         h("strong", { text: "Frozen after " + plural(p.flags, "report", "reports") }),
@@ -994,7 +1020,12 @@
       : isAuthor ? "You cannot fund your own post."
       : live.length > 0 ? "A deposit is already waiting on this post. Once it is released or expires, the next donor can fund it."
       : !me ? "Sign in to deposit." : "";
-    var amt = h("input", { id: "amt", type: "number", min: "1", step: "0.1", value: "1", inputmode: "decimal" });
+    var hasGoal = typeof p.goal === "number" && p.goal > 0;
+    var leftUg = hasGoal ? (typeof p.remaining === "number" ? p.remaining : p.goal - (p.raised || 0)) : 0;
+    var exactUg = hasGoal && (p.raised || 0) > 0 && leftUg > 0; // second donor gives exactly what is left
+    var minUg = exactUg ? leftUg : hasGoal ? Math.min(UG, Math.max(leftUg, 0)) : UG;
+    var amt = h("input", { id: "amt", type: "number", min: String(minUg / UG), step: "0.1", value: String(hasGoal ? leftUg / UG : 1), inputmode: "decimal" });
+    if (hasGoal) amt.setAttribute("max", String(leftUg / UG));
     var thr = h("input", { id: "thr", type: "number", min: String(p.vouches + 1), max: "100", step: "1", value: String(Math.max(p.vouches + 1, 3)), inputmode: "numeric" });
     var dlg = h("dialog", { class: "sheet", "aria-labelledby": "give-h" });
     dlg.appendChild(h("h2", { id: "give-h", text: "Make a deposit" }));
@@ -1003,14 +1034,14 @@
     var feeNote = h("p", { class: "fee-note", "aria-live": "polite" });
     function drawFee() {
       var ug = Math.round(Number(amt.value) * UG);
-      if (!V3 || !isFinite(ug) || ug < UG) { feeNote.textContent = V3 ? "Blupool keeps 2% of a released deposit. Nothing is taken if you take it back." : ""; return; }
+      if (!V3 || !isFinite(ug) || ug < minUg || ug <= 0) { feeNote.textContent = V3 ? "Blupool keeps 2% of a released deposit. Nothing is taken if you take it back." : ""; return; }
       var fee = feeOf(ug);
       feeNote.textContent = "When it is released, 2% (" + gnot(fee) + ") goes to run Blupool and the author receives " + gnot(ug - fee) + ". Nothing is taken if you take it back.";
     }
     amt.addEventListener("input", drawFee);
     drawFee();
     dlg.appendChild(h("div", { class: "split" }, [
-      h("div", { class: "field" }, [h("label", { for: "amt", text: "Amount in GNOT" }), amt, h("p", { class: "hint", text: "At least 1 GNOT. You earn 1 point per whole GNOT once it is released." })]),
+      h("div", { class: "field" }, [h("label", { for: "amt", text: "Amount in GNOT" }), amt, h("p", { class: "hint", text: (exactUg ? "The first donor gave part of the goal. This post needs exactly " + gnot(leftUg) + " from you. " : hasGoal ? "This post needs " + gnot(leftUg) + ", so you can give up to that. " : "At least 1 GNOT. ") + "You earn 1 point per whole GNOT once it is released." })]),
       h("div", { class: "field" }, [h("label", { for: "thr", text: "Release at this many vouches" }), thr,
         h("p", { class: "hint", text: "Must be above the current " + plural(p.vouches, "vouch", "vouches") + "." })])
     ]));
@@ -1018,7 +1049,9 @@
     dlg.appendChild(actionButtons("Lock funds", "Deposit", function () {
       var a = Number(amt.value), t = parseInt(thr.value, 10);
       var ug = Math.round(a * UG);
-      if (!isFinite(a) || ug < UG) return { error: "Enter at least 1 GNOT." };
+      if (exactUg && ug !== leftUg) return { error: "This post needs exactly " + gnot(leftUg) + " from the second donor." };
+      if (hasGoal && ug > leftUg) return { error: "This post still needs only " + gnot(leftUg) + ". Give that or less." };
+      if (!isFinite(a) || ug < minUg || ug <= 0) return { error: "Enter at least " + gnot(minUg) + "." };
       if (!(t > p.vouches)) return { error: "Pick a vouch count above " + p.vouches + "." };
       if (t > 100) return { error: "The highest vouch count allowed is 100." };
       return { func: "Deposit", args: [p.id, t], send: ug };
@@ -1061,6 +1094,9 @@
     var title = h("input", { id: "t", type: "text", maxlength: "120", autocomplete: "off", "aria-label": "Headline", placeholder: "For example: A laptop for my project" });
     var body = h("textarea", { id: "b", maxlength: "2000", rows: "6", "aria-label": "What happened and what you need", placeholder: "Tell people what happened, what you need, and how much." });
     var proof = h("input", { id: "p", type: "text", maxlength: "500", autocomplete: "off", placeholder: "https://…" });
+    var nameIn = h("input", { id: "nm", type: "text", maxlength: "80", autocomplete: "name", placeholder: "Your full name" });
+    var contactIn = h("input", { id: "ct", type: "text", maxlength: "120", autocomplete: "off", placeholder: "name@email.com or +234 801 234 5678" });
+    var goalIn = h("input", { id: "gl", type: "number", min: "1", step: "0.1", inputmode: "decimal", placeholder: "For example 5" });
     var reason = !state.address ? "Sign in to post." : "";
     var docHash = "";
     var docNote = h("p", { class: "hint", "aria-live": "polite", text: "Attach the same file the link opens. It stays on your device, and only its fingerprint is saved." });
@@ -1090,17 +1126,27 @@
     var pvTitle = h("h3", { class: "np-pv-title", text: "Your headline appears here" });
     var pvBody = h("p", { class: "np-pv-body", text: "What you need and why. Donors read this before they lock any money." });
     var pvProof = h("p", { class: "np-pv-proof", text: "No proof link yet" });
+    var pvWho = h("p", { class: "np-pv-who" });
     var pv = h("div", { class: "np-pv" }, [
       h("div", { class: "np-pv-top" }, [h("span", { class: "chip", text: "Open for a deposit" }), h("span", { class: "np-pv-by", text: state.address ? "by " + short(state.address) : "by you" })]),
-      pvTitle, pvBody, pvProof
+      pvTitle, pvWho, pvBody, pvProof
     ]);
     function drawPreview() {
       pvTitle.textContent = title.value.trim() || "Your headline appears here";
       var bt = body.value.trim();
       pvBody.textContent = bt ? (bt.length > 140 ? bt.slice(0, 140) + "…" : bt) : "What you need and why. Donors read this before they lock any money.";
       pvProof.textContent = proof.value.trim() ? "Proof: " + proof.value.trim() : "No proof link yet";
+      if (DETAILS) {
+        var g = Number(goalIn.value), parts = [];
+        if (nameIn.value.trim()) parts.push(nameIn.value.trim());
+        if (contactIn.value.trim()) parts.push(contactIn.value.trim());
+        if (isFinite(g) && g > 0) parts.push("needs " + Number(g.toFixed(6)) + " GNOT");
+        pvWho.textContent = parts.join(" · ");
+        pvWho.style.display = parts.length ? "" : "none";
+      } else { pvWho.style.display = "none"; }
     }
-    [title, body, proof].forEach(function (el) { el.addEventListener("input", drawPreview); });
+    [title, body, proof, nameIn, contactIn, goalIn].forEach(function (el) { el.addEventListener("input", drawPreview); });
+    drawPreview();
 
     function linkHelp() {
       return h("details", { class: "link-help" }, [
@@ -1123,9 +1169,18 @@
       if (!t) return { error: "Add a headline." };
       if (!b) return { error: "Describe what you need." };
       if (!pr) return { error: "Add proof. Posts without it are not accepted." };
+      var extra = [];
+      if (DETAILS) {
+        var nm = nameIn.value.trim(), ct = contactIn.value.trim(), gl = Number(goalIn.value), gu = Math.round(gl * UG);
+        if (!nm) return { error: "Add your name so vouchers and donors know who you are." };
+        if (!okContact(ct)) return { error: "Add an email address or a phone number that people can use to reach you." };
+        if (!isFinite(gl) || gu < UG) return { error: "Say how much GNOT you need. The least is 1 GNOT." };
+        if (gu > 1000000 * UG) return { error: "The most you can ask for is 1,000,000 GNOT." };
+        extra = [nm, ct, gu];
+      }
       if (V3) {
         if (!docHash) return { error: "Attach the proof document. Its fingerprint is saved so it cannot be swapped later." };
-        return { func: "CreatePost", args: [t, b, pr, docHash], send: 0 };
+        return { func: "CreatePost", args: [t, b, pr, docHash].concat(extra), send: 0 };
       }
       return { func: "CreatePost", args: [t, b, pr], send: 0 };
     }, 0, function () { location.hash = "#/"; }, { disabledReason: reason });
@@ -1143,6 +1198,7 @@
       "Verified vouchers check your proof and vouch.",
       V3 ? "At the vouch count the money is paid to you, less Blupool's 2%." : "At the vouch count the money is paid to you."
     ];
+    if (DETAILS) next.splice(1, 0, "Donors can give up to your goal. A smaller first deposit leaves the rest for the second donor.");
 
     app.appendChild(h("div", { class: "vp-page" }, [
       h("header", { class: "vp-head" }, [h("div", { class: "vp-head-in" }, [
@@ -1154,10 +1210,17 @@
           section(1, "The headline", "Say what you need in plain words.", [
             h("div", { class: "field" }, [title, h("div", { class: "np-meta" }, [counter(title, 120)])])
           ]),
-          section(2, "Your story", "What happened and what you need. Include the amount you are hoping for.", [
-            h("div", { class: "field" }, [body, h("div", { class: "np-meta" }, [counter(body, 2000)])])
+          DETAILS ? section(2, "About you", "Vouchers and donors use this to check you are a real person. It is public on the chain and cannot be removed.", [
+            h("div", { class: "field" }, [h("label", { for: "nm", text: "Your name" }), nameIn]),
+            h("div", { class: "field" }, [h("label", { for: "ct", text: "Email or phone number" }), contactIn,
+              h("p", { class: "hint", text: "Use a contact you are happy for anyone to see." })])
+          ]) : null,
+          section(DETAILS ? 3 : 2, "Your story", "What happened and what you need.", [
+            h("div", { class: "field" }, [body, h("div", { class: "np-meta" }, [counter(body, 2000)])]),
+            DETAILS ? h("div", { class: "field" }, [h("label", { for: "gl", text: "How much GNOT do you need?" }), goalIn,
+              h("p", { class: "hint", text: "Donors can give up to this amount in total. If the first donor gives less, the rest is kept for the second donor. Donors give the amount before Blupool's 2%, so you receive 98% of it." })]) : null
           ]),
-          section(3, "Your proof", V3 ? "You can fix the link until your first vouch or deposit, then it is locked." : "", proofKids),
+          section(DETAILS ? 4 : 3, "Your proof", V3 ? "You can fix the link until your first vouch or deposit, then it is locked." : "", proofKids),
           h("p", { class: "hint", text: "You can have one open post at a time." }),
           publish
         ]),
