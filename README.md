@@ -162,11 +162,11 @@ Tested:
 - The Telegram login check has 11 automated tests.
 - A need was posted from the website's built-in account to the Onyx testnet on the earlier v2 realm.
 - `vouchpool6`, `vouchpool7` and `vouchpool8` are deployed on the testnet and return their page when queried.
+- On the live `vouchpool8` realm, with the website and the Telegram bot: a voucher verified through the bot, a need was posted with the author's name, contact and goal, and a vouch, a deposit capped at the goal, a release with the 98% / 2% split and the exact-remainder rule for the second donor all worked.
 
 Not yet confirmed end to end:
 
-- The Telegram verifier against the live bot, including the final marking of an address as eligible.
-- A full donor, voucher and release cycle on the live testnet with real accounts, including the 98% / 2% split and an appeal being filed and decided on `vouchpool8`.
+- Reports and appeals on the live testnet (they are covered by the realm's unit tests and by browser tests against sample data).
 - The 4-year age check uses an estimated Telegram ID cutoff that is set in an environment variable. It is an approximation, not an official figure.
 
 ## Known issues
