@@ -11,7 +11,7 @@ Blupool is the website. Vouch Pool is the name of the realm (the smart contract)
 | | |
 |---|---|
 | Website | https://blupool.vercel.app |
-| Realm (Onyx testnet, chain ID `onyx-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool7` |
+| Realm (Onyx testnet, chain ID `onyx-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8` |
 | Demo video | _add link_ |
 | Source | https://github.com/MarkGeraldo34/blupool |
 
@@ -27,7 +27,7 @@ Blupool is the website. Vouch Pool is the name of the realm (the smart contract)
 
 Blupool keeps **2% of every deposit that is released** to cover running the app. The fee is taken in the same transaction as the release, rounded down (a 1 GNOT deposit pays 0.02 GNOT, so the author receives 0.98 GNOT). It applies only to released deposits: a deposit that expires, is reclaimed, or is returned because a post was frozen pays no fee.
 
-The fee goes to a treasury address set in the realm. It starts as the deployer's address, and only the treasury address can change it (`SetTreasury`). The realm exposes `Treasury()` and `FeesPaid()`, and the `Released` event includes the fee, so anyone can check where the fees went. The fee is in the current realm (`vouchpool7`) and in `vouchpool6`; the earliest v2 realm (`vouchpool2`) has no fee.
+The fee goes to a treasury address set in the realm. It starts as the deployer's address, and only the treasury address can change it (`SetTreasury`). The realm exposes `Treasury()` and `FeesPaid()`, and the `Released` event includes the fee, so anyone can check where the fees went. The fee is in the current realm (`vouchpool8`) and in `vouchpool6`; the earliest v2 realm (`vouchpool2`) has no fee.
 
 ### Points: a future use case
 
@@ -37,13 +37,23 @@ Donors earn one point per whole GNOT released. Points are recorded in the realm 
 
 Vouchers prove they have a Telegram account that is at least 4 years old. They open the Blupool Telegram Mini App, a small server function checks Telegram's signed login data, and a verifier address marks the voucher's wallet address as eligible on chain. Only a keyed hash of the Telegram ID is stored, never the ID itself. One Telegram account can be linked to one wallet address.
 
+### Author details and funding goal
+
+*In the current realm (`vouchpool8`). The website switches it on with `postDetails: true` in `config.js`.*
+
+- **Who is asking.** The author must give a name and an email address or phone number when posting. They are stored on the chain, so anyone can read them and they cannot be removed. Vouchers and donors use them to check the author is a real person. Authors should only use a contact they are happy to make public.
+- **How much is needed.** The author states a goal in GNOT (1 to 1,000,000), before Blupool's 2% fee.
+- **Deposits are capped.** A deposit cannot be larger than what the post still needs. The first donor can give the whole goal or less (at least 1 GNOT). The post page shows the author's name, not their wallet address.
+- **The rest is kept for the second donor.** If the first deposit is smaller than the goal, the second donor must give exactly the remainder: not less, not more. The post closes after two released deposits, or earlier once the goal is reached.
+- Expired or reclaimed deposits do not count towards the goal.
+
 ### Funding rules
 
 The site shows and enforces these rules: a post takes **one deposit at a time**, and after **two deposits are released** the post closes. An expired or reclaimed deposit does not use up one of the two slots. A funded post shows a green note with a check mark for each released deposit.
 
 Where the rules are enforced:
 
-| Rule | Earliest realm (`vouchpool2`) | Current realm (`vouchpool7`) |
+| Rule | Earliest realm (`vouchpool2`) | Current realm (`vouchpool8`) |
 |---|---|---|
 | One deposit waiting at a time | Website only | On chain |
 | Post closes after 2 released deposits | Website only | On chain |
@@ -72,7 +82,7 @@ The chain cannot check whether a proof is true. It sees a link or a hash. So the
 
 ### Built into the current realm and the website
 
-These are in the current realm (`vouchpool7`, and `vouchpool6`) and the website, and are tested in the realm's unit tests and in a browser against sample data. They are switched on with `realmV3: true` in `config.js`, which is how the site is configured for `vouchpool7`.
+These are in the current realm (`vouchpool8`, and `vouchpool6`) and the website, and are tested in the realm's unit tests and in a browser against sample data. They are switched on with `realmV3: true` in `config.js`, which is how the site is configured for `vouchpool8`.
 
 | Protection | How it works |
 |---|---|
@@ -101,7 +111,7 @@ A match does **not** prove the document is genuine. A fake bill that was fingerp
 
 ### Appeals
 
-A frozen post can be appealed. This is in the current realm (`vouchpool7`) and the website. The website shows appeals only when the connected realm supports them, so it also works with `vouchpool6`.
+A frozen post can be appealed. This is in the current realm (`vouchpool8`) and the website. The website shows appeals only when the connected realm supports them, so it also works with `vouchpool6`.
 
 | Step | What happens |
 |---|---|
@@ -147,22 +157,22 @@ More detail: `vouchpool-site/README-site.md` (site) and `vouchpool-site/SETUP-TE
 
 Tested:
 
-- The realm's unit tests (`gno test .`) pass for `vouchpool7`, including the 2% fee calculation and the appeal rules.
+- The realm's unit tests (`gno test .`) pass for `vouchpool8`, including the 2% fee calculation and the appeal rules.
 - The site was exercised in a headless browser against sample data: creating and restoring an account, posting, the vouch checklist, the deposit form, author history, share links, search and filters, at phone and desktop widths.
 - The Telegram login check has 11 automated tests.
 - A need was posted from the website's built-in account to the Onyx testnet on the earlier v2 realm.
-- `vouchpool6` and `vouchpool7` are deployed on the testnet and return their page when queried.
+- `vouchpool6`, `vouchpool7` and `vouchpool8` are deployed on the testnet and return their page when queried.
 
 Not yet confirmed end to end:
 
 - The Telegram verifier against the live bot, including the final marking of an address as eligible.
-- A full donor, voucher and release cycle on the live testnet with real accounts, including the 98% / 2% split and an appeal being filed and decided on `vouchpool7`.
+- A full donor, voucher and release cycle on the live testnet with real accounts, including the 98% / 2% split and an appeal being filed and decided on `vouchpool8`.
 - The 4-year age check uses an estimated Telegram ID cutoff that is set in an environment variable. It is an approximation, not an official figure.
 
 ## Known issues
 
-- **New packages take time to become readable on Onyx.** Packages deployed to Onyx go through a review queue (GPAS). While a package waits, the indexer shows the deployment as successful but queries return "package not found". `vouchpool6` and `vouchpool7` have passed this step. `vouchpool6` (same code without appeals) stays deployed as a fallback. The earlier test deployments `vouchpool3`, `vouchpool4`, `vouchpool5` and `probe1` can be ignored.
-- Vouchers verified on an earlier realm do not carry over to `vouchpool7`, because eligibility is stored per realm. Vouchers verify again on the current realm.
+- **New packages take time to become readable on Onyx.** Packages deployed to Onyx go through a review queue (GPAS). While a package waits, the indexer shows the deployment as successful but queries return "package not found". `vouchpool6`, `vouchpool7` and `vouchpool8` have passed this step. `vouchpool7` (same code without author details and goals) stays deployed as a fallback. The earlier test deployments `vouchpool3`, `vouchpool4`, `vouchpool5` and `probe1` can be ignored.
+- Vouchers verified on an earlier realm do not carry over to `vouchpool8`, because eligibility is stored per realm. Vouchers verify again on the current realm.
 - The Onyx RPC nodes are sometimes slow or return 502 errors. The site retries and falls back to a second node.
 
 ## Run it yourself
