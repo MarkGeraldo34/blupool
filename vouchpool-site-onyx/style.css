@@ -593,3 +593,11 @@ details[open] > summary .chev::before { transform: translateY(1px) rotate(-135de
 .goal-bar i { display: block; height: 100%; background: var(--ok); border-radius: 999px; }
 .goal-note { margin: 0; color: var(--muted); font-size: 0.93rem; }
 .np-pv-who { margin: 0; color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
+
+/* ---- Notes in gold ----
+   A deep gold, so small text stays readable on the light background. */
+:root { --gold: #8f6400; }
+.hint, .form-note, .demo-note, .np-hint, .contact-hint, .goal-note,
+.vp-note p, .link-help ul, .doc-check .hint, .fee-note, .g-back p { color: var(--gold); }
+.link-help b, .g-back p strong { color: var(--gold); font-weight: 800; }
+.form-note.bad, .hint.bad, .seal-result.bad { color: var(--danger); }
