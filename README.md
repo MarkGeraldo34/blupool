@@ -82,6 +82,23 @@ These are in the current realm (`vouchpool7`, and `vouchpool6`) and the website,
 | **Check a document** | Anyone can drop the file they were shown onto the post page and see whether it matches the author's fingerprint. |
 | **Proof link lock** | The author can fix the proof link only until the first vouch or deposit. After that the realm refuses changes, so the link cannot be swapped once people have relied on it. |
 
+### Checking a document you were shown
+
+The post page has a box called "Check a document you were shown". It is for vouchers and donors, not for the author.
+
+When someone posts, the website computes a SHA-256 fingerprint of their proof document and the realm stores it. The file itself is never uploaded. The author keeps it and shows it to people who ask. Anyone can then check that the file they were given is the one the author committed to:
+
+1. Get the document the author showed you, for example a file sent to you or downloaded from the proof link.
+2. Open the post page, find "Check a document you were shown" and choose the file. Its fingerprint is worked out in your browser, and the file is not uploaded.
+3. The page says whether it matches the author's fingerprint.
+
+| Result | What it means |
+|---|---|
+| **Match** | This is exactly the file the author committed to when posting. It has not been edited or swapped since. |
+| **No match** | The file is different, even by one pixel. Either it was changed or it is not the original. Do not vouch until the author explains. |
+
+A match does **not** prove the document is genuine. A fake bill that was fingerprinted when the post was made will still match. The check only shows that the file has not changed since the author committed to it. Vouchers still have to read the document and compare it with the post. It guards against one specific trick: showing the chain one document and the people being asked for help another.
+
 ### Appeals
 
 A frozen post can be appealed. This is in the current realm (`vouchpool7`) and the website. The website shows appeals only when the connected realm supports them, so it also works with `vouchpool6`.
