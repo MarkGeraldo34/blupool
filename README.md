@@ -11,7 +11,7 @@ Blupool is the website. Vouch Pool is the name of the realm (the smart contract)
 | | |
 |---|---|
 | Website | https://blupool.vercel.app |
-| Realm (Onyx testnet, chain ID `onyx-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool2` |
+| Realm (Onyx testnet, chain ID `onyx-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool6` |
 | Demo video | _add link_ |
 | Source | https://github.com/MarkGeraldo34/blupool |
 
@@ -27,7 +27,7 @@ Blupool is the website. Vouch Pool is the name of the realm (the smart contract)
 
 Blupool keeps **2% of every deposit that is released** to cover running the app. The fee is taken in the same transaction as the release, rounded down (a 1 GNOT deposit pays 0.02 GNOT, so the author receives 0.98 GNOT). It applies only to released deposits: a deposit that expires, is reclaimed, or is returned because a post was frozen pays no fee.
 
-The fee goes to a treasury address set in the realm. It starts as the deployer's address, and only the treasury address can change it (`SetTreasury`). The realm exposes `Treasury()` and `FeesPaid()`, and the `Released` event includes the fee, so anyone can check where the fees went. The fee is in the newer realm (`vouchpool6`); the older v2 realm has no fee.
+The fee goes to a treasury address set in the realm. It starts as the deployer's address, and only the treasury address can change it (`SetTreasury`). The realm exposes `Treasury()` and `FeesPaid()`, and the `Released` event includes the fee, so anyone can check where the fees went. The fee is in the current realm (`vouchpool6`); the earlier v2 realm (`vouchpool2`) has no fee.
 
 ### Points: a future use case
 
@@ -41,9 +41,9 @@ Vouchers prove they have a Telegram account that is at least 4 years old. They o
 
 The site shows and enforces these rules: a post takes **one deposit at a time**, and after **two deposits are released** the post closes. An expired or reclaimed deposit does not use up one of the two slots. A funded post shows a green note with a check mark for each released deposit.
 
-Where the rules are enforced today:
+Where the rules are enforced:
 
-| Rule | Deployed realm (v2) | Newer realm (written, waiting for review) |
+| Rule | Earlier realm (`vouchpool2`) | Current realm (`vouchpool6`) |
 |---|---|---|
 | One deposit waiting at a time | Website only | On chain |
 | Post closes after 2 released deposits | Website only | On chain |
@@ -51,7 +51,7 @@ Where the rules are enforced today:
 | 7-day expiry, 1 GNOT minimum, one open post per author | On chain | On chain |
 | 2% platform fee on released deposits | Not in v2 | On chain |
 
-The newer realm passes its tests with `gno test`, and its deploy transaction was accepted by the Onyx testnet. It is waiting for review (see "Known issues" below), so the live realm is still v2. Until the newer realm is live, someone sending transactions by hand could bypass the website's deposit rules.
+The current realm passes its tests with `gno test`. It was deployed to the Onyx testnet on 13 December 2026, passed the testnet's package review, and answers queries on chain. Because these rules are on chain, someone sending transactions by hand cannot bypass them.
 
 ## Fake and misleading proof
 
@@ -70,9 +70,9 @@ The chain cannot check whether a proof is true. It sees a link or a hash. So the
 | **Proof reminder on deposits.** | The deposit form tells the donor to read the proof first. |
 | **One deposit at a time, two in total.** | Limits how much money a single fake post can collect. |
 
-### Written, waiting for the realm to be deployed
+### Built into the current realm and the website
 
-These are in the newer realm (`vouchpool6`) and the website, and are tested in the realm's unit tests and in a browser against sample data. They are switched on with `realmV3: true` in `config.js`, once v3 is live on the testnet.
+These are in the newer realm (`vouchpool6`) and the website, and are tested in the realm's unit tests and in a browser against sample data. They are switched on with `realmV3: true` in `config.js`, which is how the site is configured for `vouchpool6`.
 
 | Protection | How it works |
 |---|---|
@@ -96,7 +96,7 @@ These are in the newer realm (`vouchpool6`) and the website, and are tested in t
 - Someone with several old Telegram accounts could still run fake vouches. The one-account-per-wallet rule stops reuse, not many accounts.
 - Two people with eligible accounts could report an honest post and freeze it. There is no appeal yet.
 - Reports can only stop money that has not moved. Without a challenge window, a deposit is released the moment the vouch count is reached.
-- On the deployed v2 realm there are no reports and no fingerprint. The proof link is only visible, not committed.
+- The earlier v2 realm has no reports and no fingerprint. The proof link there is only visible, not committed.
 
 Blupool is a testnet project. It should not hold real funds without the protections above.
 
@@ -116,20 +116,22 @@ More detail: `vouchpool-site/README-site.md` (site) and `vouchpool-site/SETUP-TE
 
 Tested:
 
-- The realm's unit tests (`gno test .`) pass for v2 and v3.
+- The realm's unit tests (`gno test .`) pass for `vouchpool6`, including the 2% fee calculation.
 - The site was exercised in a headless browser against sample data: creating and restoring an account, posting, the vouch checklist, the deposit form, author history, share links, search and filters, at phone and desktop widths.
 - The Telegram login check has 11 automated tests.
-- A need was posted from the website's built-in account to the Onyx testnet, and the v2 realm is deployed and readable.
+- A need was posted from the website's built-in account to the Onyx testnet on the earlier v2 realm.
+- `vouchpool6` is deployed on the testnet and returns its page when queried.
 
 Not yet confirmed end to end:
 
 - The Telegram verifier against the live bot, including the final marking of an address as eligible.
-- A full donor, voucher and release cycle on the live testnet, with real accounts.
+- A full donor, voucher and release cycle on the live testnet with real accounts, including the 98% / 2% split on `vouchpool6`.
 - The 4-year age check uses an estimated Telegram ID cutoff that is set in an environment variable. It is an approximation, not an official figure.
 
 ## Known issues
 
-- **New packages wait for approval on Onyx.** Packages deployed to Onyx are held in a review queue (GPAS) until the Gno team enables them. Deployments made after the queue started show `success:true` in the indexer, but cannot be read until they are approved. The v2 realm was deployed earlier and works. The newer realm (reports, proof fingerprint, one deposit at a time, 2% platform fee) is waiting in the queue under `vouchpool6`, which is the final package to review. `vouchpool3`, `vouchpool4`, `vouchpool5` and `probe1` are earlier test deploys of the same code and can be ignored. The site switches to `vouchpool6` with one setting once it is enabled.
+- **New packages take time to become readable on Onyx.** Packages deployed to Onyx go through a review queue (GPAS). While a package waits, the indexer shows the deployment as successful but queries return "package not found". `vouchpool6` has passed this step. The earlier test deployments `vouchpool3`, `vouchpool4`, `vouchpool5` and `probe1` were made from the same code while the queue was paused and can be ignored.
+- Vouchers verified on `vouchpool2` do not carry over to `vouchpool6`, because eligibility is stored per realm. Vouchers verify again on the current realm.
 - The Onyx RPC nodes are sometimes slow or return 502 errors. The site retries and falls back to a second node.
 
 ## Run it yourself
