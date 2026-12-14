@@ -33,6 +33,28 @@ The fee goes to a treasury address set in the realm. It starts as the deployer's
 
 Donors earn one point per whole GNOT released. Points are recorded in the realm and shown in the app, and they carry no value yet. **A future use for the points will be built**, for example recognition for generous donors or perks inside Blupool. The points are tracked now so donors who give early are counted when that use arrives.
 
+### Points and fairness
+
+Points are earned by donors (1 per whole GNOT released) and have no use yet. Someone could try to farm them by running several wallets: one posts, another deposits, a third vouches, and the money goes round again.
+
+**What already limits this today**
+
+- **The 2% fee.** Every released deposit sends 2% to the treasury, so each loop costs the farmer 2% of the volume. Earning 1,000 points this way costs about 20 GNOT.
+- **Verified vouchers.** A release needs vouchers with Telegram accounts at least 4 years old, with one Telegram account per address. A farmer needs real, old accounts, not just new wallets.
+- **One open post per author.** A post closes after two released deposits, and a minimum deposit of 1 GNOT applies.
+
+This does not stop a determined person with several real accounts. The aim is to keep farming more expensive than the points are worth.
+
+**Plan before points get a real use**
+
+1. **Count distinct people, not volume.** Give points once per donor and author pair, or with diminishing returns after the first few.
+2. **Verify donors too.** Donors verify through the Telegram bot, and no points are paid when the donor, author and a voucher share a Telegram identity.
+3. **Limit repeat vouching.** Cap how often the same voucher can vouch for the same author or donor, so a small ring cannot release each other's money repeatedly.
+4. **Delay the points.** Credit them after a cool-down and take them back if the post is reported and frozen.
+5. **Keep rewards small compared with the fee.** No reward should be worth more than the 2% it costs to earn it.
+
+These are not built yet. Points cannot be redeemed, so there is nothing to farm today, and these rules will go in before they can.
+
 ### Who can vouch
 
 Vouchers prove they have a Telegram account that is at least 4 years old. They open the Blupool Telegram Mini App, a small server function checks Telegram's signed login data, and a verifier address marks the voucher's wallet address as eligible on chain. Only a keyed hash of the Telegram ID is stored, never the ID itself. One Telegram account can be linked to one wallet address.
