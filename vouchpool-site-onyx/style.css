@@ -545,3 +545,6 @@ details[open] > summary .chev::before { transform: translateY(1px) rotate(-135de
 .need-meta { display: block; grid-column: auto; font-size: 0.85rem; color: var(--muted); }
 .need-count { grid-column: 3; grid-row: 1; width: 58px; padding: 7px 0 6px; }
 .need-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+
+.vp-steps strong a { color: var(--indigo); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.vp-steps strong a:hover { color: var(--ink); }

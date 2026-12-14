@@ -1223,6 +1223,8 @@
     }
   }
 
+  var BOT_URL = C.verifierUrl || "https://t.me/Vouchpool_bot";
+
   function shieldSeal() {
     var el = h("span", { class: "vp-seal", "aria-hidden": "true" });
     el.innerHTML = '<svg viewBox="0 0 48 48" width="34" height="34" focusable="false"><path d="M24 4l16 6v12c0 10-6.6 18.4-16 22C14.6 40.400 8 32 8 22V10z" fill="#e3a81c"/><path d="M16.500 24.500l5.200 5.200 10-11" fill="none" stroke="#3b2a00" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -1234,7 +1236,7 @@
     var status = h("p", { class: "vp-state", text: state.address ? "Checking your status…" : "Sign in to see your status." });
     var chip = h("span", { class: "chip", text: "Not verified" });
     var steps = [
-      ["Open Blupool from our Telegram bot", "Verification only works inside Telegram."],
+      [["Open Blupool from our Telegram bot ", h("a", { href: BOT_URL, target: "_blank", rel: "noopener noreferrer", text: "@Vouchpool_bot" })], "Verification only works inside Telegram."],
       ["Sign in or create your account", "Use the same account you will vouch with."],
       ["Tap Verify with Telegram", "A small server function checks Telegram's signed login."],
       ["Your status turns verified", "The chain marks your address as eligible to vouch."]
@@ -1242,7 +1244,7 @@
     var track = h("ol", { class: "vp-steps" }, steps.map(function (st, i) {
       return h("li", {}, [
         h("span", { class: "vp-n", text: String(i + 1) }),
-        h("div", {}, [h("strong", { text: st[0] }), h("span", { text: st[1] })])
+        h("div", {}, [h("strong", {}, Array.isArray(st[0]) ? st[0] : [st[0]]), h("span", { text: st[1] })])
       ]);
     }));
     var note = h("details", { class: "vp-note" }, [
