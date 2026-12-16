@@ -1478,10 +1478,6 @@
 
   function boot() {
     var mainnet = NET === "mainnet";
-    var msg = document.getElementById("net-msg");
-    if (msg) msg.textContent = mainnet
-      ? "Mainnet: real GNOT. This is unaudited hackathon software, so use small amounts only."
-      : "Testnet: try Blupool with free test GNOT. Switch to Mainnet to use real GNOT.";
     document.querySelectorAll("#net-bar [data-net]").forEach(function (a) {
       if (a.getAttribute("data-net") === NET) a.setAttribute("aria-current", "true");
       a.addEventListener("click", function (e) { e.preventDefault(); if (a.getAttribute("data-net") !== NET) switchNet(a.getAttribute("data-net")); });
