@@ -7,5 +7,5 @@
 3. Secret for hashing Telegram IDs: `python3 -c "import secrets;print(secrets.token_hex(32))"`
 4. Vercel > Project > Settings > Environment Variables:
    TELEGRAM_BOT_TOKEN, VERIFIER_MNEMONIC, ID_HASH_SECRET (all three marked Sensitive),
-   TG_ID_CUTOFF (highest Telegram ID counted as 4+ years old), REALM_PATH, RPC_URL, SPONSOR_UGNOT (optional).
+   TG_ID_CUTOFF (highest Telegram ID counted as 4+ years old), REALM_PATH, RPC_URL. (There is no gas gift: the verifier never sends GNOT to vouchers.)
 5. Redeploy, set `verifierUrl` in config.js to https://t.me/<botusername>.
