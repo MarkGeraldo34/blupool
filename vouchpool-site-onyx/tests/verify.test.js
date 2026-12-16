@@ -98,3 +98,17 @@ test("handler: never sends GNOT to a voucher, even if SPONSOR_UGNOT is set", asy
   assert.ok(!log.some((l) => l.fn === "transfer"));
   assert.strictEqual(r.body.funded, false);
 });
+
+test("handler: net mainnet uses the mainnet node and never the testnet backup", async () => {
+  let seen = null;
+  const calls = [];
+  const wallet = { callMethod: async (path, fn) => { calls.push(path + "." + fn); return { deliver_tx: { ResponseBase: {} } }; } };
+  const r = await call({ initData: initFor(5), address: ADDR, net: "mainnet" }, ENV, { openVerifier: async (e) => { seen = e; return wallet; } });
+  assert.strictEqual(r.code, 200);
+  assert.strictEqual(seen.RPC_URL, "https://rpc.gno.land:443");
+  assert.strictEqual(seen._net, "mainnet");
+  assert.ok(calls[0].endsWith(".MarkEligible"));
+  seen = null;
+  await call({ initData: initFor(5), address: ADDR }, ENV, { openVerifier: async (e) => { seen = e; return wallet; } });
+  assert.notStrictEqual(seen._net, "mainnet");
+});
