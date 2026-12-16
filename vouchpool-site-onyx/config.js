@@ -33,12 +33,13 @@ window.VOUCHPOOL_CONFIG = {
   // whose CreatePost does not take these values.
   postDetails: true,
 
-  // The site can show two networks with a switch at the top. The settings above
-  // are the testnet ones. Mainnet is a read-only view of the same realm path:
-  // reads work, every action is switched off (the API refuses transactions too).
+  // The site shows two networks with a switch at the top. The settings above are
+  // the testnet ones. On mainnet people use real GNOT: "real" shows a warning, and
+  // "maxGnot" is a limit the website puts on one deposit and on a goal (the realm
+  // itself has no such limit). Raise or remove maxGnot once the realm has been audited.
   networks: {
-    testnet: { chainId: "onyx-1", publicRpc: "https://rpc.onyx.testnets.gno.land:443", readOnly: false },
-    mainnet: { chainId: "gnoland-1", publicRpc: "https://rpc.gno.land:443", readOnly: true }
+    testnet: { chainId: "onyx-1", publicRpc: "https://rpc.onyx.testnets.gno.land:443", real: false },
+    mainnet: { chainId: "gnoland-1", publicRpc: "https://rpc.gno.land:443", real: true, maxGnot: 10 }
   },
   defaultNetwork: "testnet",
 

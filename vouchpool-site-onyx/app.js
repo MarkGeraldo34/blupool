@@ -297,7 +297,7 @@
       } catch (e) {
         var m = String((e && e.message) || e);
         if (/insufficient|not exist|unknown address|account/i.test(m)) {
-          throw new Error("This account has no GNOT yet. Open the Account page and get free testnet GNOT, then try again.");
+          throw new Error(C.real ? "This account has no GNOT yet. Open the Account page, send a little GNOT to your address, then try again." : "This account has no GNOT yet. Open the Account page and get free testnet GNOT, then try again.");
         }
         throw new Error(m);
       }
@@ -340,7 +340,6 @@
     opts = opts || {};
     var note = h("p", { class: "form-note", "aria-live": "polite" });
     var btn = h("button", { class: "btn" + (opts.cls ? " " + opts.cls : ""), type: "button", text: label });
-    if (C.readOnly) { opts.disabledReason = "Mainnet is a read-only view. Switch to Testnet at the top to take actions."; }
     if (opts.disabledReason) { btn.disabled = true; note.textContent = opts.disabledReason; }
     btn.addEventListener("click", async function () {
       if (typeof args === "function") {
@@ -1065,6 +1064,7 @@
       var a = Number(amt.value), t = parseInt(thr.value, 10);
       var ug = Math.round(a * UG);
       if (exactUg && ug !== leftUg) return { error: "This post needs exactly " + gnot(leftUg) + " from the second donor." };
+      if (C.maxGnot && ug > C.maxGnot * UG) return { error: "On mainnet this website limits one deposit to " + C.maxGnot + " GNOT." };
       if (hasGoal && ug > leftUg) return { error: "This post still needs only " + gnot(leftUg) + ". Give that or less." };
       if (!isFinite(a) || ug < minUg || ug <= 0) return { error: "Enter at least " + gnot(minUg) + "." };
       if (!(t > p.vouches)) return { error: "Pick a vouch count above " + p.vouches + "." };
@@ -1191,6 +1191,7 @@
         if (!okContact(ct)) return { error: "Add an email address or a phone number that people can use to reach you." };
         if (!isFinite(gl) || gu < UG) return { error: "Say how much GNOT you need. The least is 1 GNOT." };
         if (gu > 1000000 * UG) return { error: "The most you can ask for is 1,000,000 GNOT." };
+        if (C.maxGnot && gu > C.maxGnot * UG) return { error: "On mainnet this website limits a goal to " + C.maxGnot + " GNOT." };
         extra = [nm, ct, gu];
       }
       if (V3) {
@@ -1267,7 +1268,7 @@
       });
       page.appendChild(h("section", { class: "panel" }, [
         h("h2", { text: "New here" }),
-        h("p", { text: "The site makes a key on this device. Its 24-word phrase stays in this browser. Anyone with the phrase controls the account, so this is for small testnet amounts only." }),
+        h("p", { text: "The site makes a key on this device. Its 24-word phrase stays in this browser. Anyone with the phrase controls the account, so keep only small amounts in it." + (C.real ? " On mainnet this is real GNOT." : "") + "" }),
         make, note
       ]));
 
@@ -1317,8 +1318,8 @@
       page.appendChild(h("section", { class: "panel" }, [
         h("h2", { text: "Fund it" }),
         bal,
-        h("p", { text: "Every action costs a small fee, about 1 GNOT. Copy your address, then ask the testnet faucet for free test GNOT." }),
-        h("a", { class: "btn small", href: C.faucetUrl || "https://faucet.gno.land", target: "_blank", rel: "noopener noreferrer", text: "Open the faucet" }),
+        h("p", { text: C.real ? "Every action costs a small fee, about 1 to 2 GNOT. Copy your address and send some GNOT to it from an exchange or another wallet. Start with a small amount." : "Every action costs a small fee, about 1 GNOT. Copy your address, then ask the testnet faucet for free test GNOT." }),
+        C.real ? null : h("a", { class: "btn small", href: C.faucetUrl || "https://faucet.gno.land", target: "_blank", rel: "noopener noreferrer", text: "Open the faucet" }),
         h("button", { class: "btn small ghost", type: "button", text: "Refresh balance", onclick: async function () { await refreshBalance(); viewAccount(); } })
       ]));
       page.appendChild(h("section", { class: "panel" }, [
@@ -1350,7 +1351,7 @@
     try {
       var res = await fetch(C.verifyPath || "/api/verify", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ initData: w.initData, address: state.address })
+        body: JSON.stringify({ initData: w.initData, address: state.address, net: NET })
       });
       var out = await res.json().catch(function () { return {}; });
       if (out.verified) {
@@ -1456,19 +1457,6 @@
 
   // ----------------------------------------------------------------- router
 
-  // The mainnet copy of the site only reads the chain. Posting, vouching and
-  // depositing happen on the testnet site.
-  function viewReadOnly() {
-    var app = document.getElementById("app");
-    app.textContent = "";
-    app.appendChild(h("section", { class: "page ro-page" }, [
-      h("h1", { text: "This is a read-only view" }),
-      h("p", { text: "You are looking at the Blupool realm on Gno.land mainnet. This view only reads the chain, so posting, vouching and depositing are switched off." }),
-      h("p", { text: "To try the full flow with free test GNOT, switch to Testnet." }),
-      h("p", {}, [h("button", { class: "btn", type: "button", text: "Switch to Testnet", onclick: function () { switchNet("testnet"); } })])
-    ]));
-  }
-
   function route() {
     var token = ++renderToken;
     var hash = location.hash.replace(/^#/, "") || "/";
@@ -1478,8 +1466,7 @@
       var a = document.querySelector('nav a[data-nav="' + name + '"]');
       if (a) a.setAttribute("aria-current", "page");
     }
-    if (C.readOnly && (hash === "/new" || hash === "/account" || hash === "/verify")) { viewReadOnly(); }
-    else if (hash === "/new") { mark("new"); viewNew(); }
+    if (hash === "/new") { mark("new"); viewNew(); }
     else if (hash === "/account") { mark("account"); viewAccount(); }
     else if (hash === "/verify") { mark("verify"); viewVerify(); }
     else if ((m = hash.match(/^\/post\/(\d+)$/))) { viewPost(parseInt(m[1], 10), token); }
@@ -1491,18 +1478,17 @@
 
   function boot() {
     var mainnet = NET === "mainnet";
-    if (mainnet) document.documentElement.classList.add("readonly");
     var msg = document.getElementById("net-msg");
     if (msg) msg.textContent = mainnet
-      ? "Mainnet: a read-only view of the Blupool realm. Nothing here can be changed from this site."
-      : "Testnet: try Blupool with free test GNOT. Switch to Mainnet to see the deployed realm.";
+      ? "Mainnet: real GNOT. This is unaudited hackathon software, so use small amounts only."
+      : "Testnet: try Blupool with free test GNOT. Switch to Mainnet to use real GNOT.";
     document.querySelectorAll("#net-bar [data-net]").forEach(function (a) {
       if (a.getAttribute("data-net") === NET) a.setAttribute("aria-current", "true");
       a.addEventListener("click", function (e) { e.preventDefault(); if (a.getAttribute("data-net") !== NET) switchNet(a.getAttribute("data-net")); });
     });
     if (mainnet) {
       var fb = document.querySelector(".foot-base p");
-      if (fb) fb.textContent = "A read-only view of the Blupool realm on Gno.land mainnet. It only reads the chain, holds no funds and sends no transactions. The full demo runs on the Onyx testnet.";
+      if (fb) fb.textContent = "Runs on Gno.land mainnet with real GNOT. This is unaudited hackathon software, and the website limits each deposit and goal to " + (C.maxGnot || "a small number of") + " GNOT. Your key signs actions on this device, and the site never holds your money.";
     }
     var fr = document.getElementById("foot-realm");
     if (fr) fr.textContent = C.realm + " on " + C.chainId;
