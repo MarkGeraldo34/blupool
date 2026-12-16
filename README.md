@@ -11,7 +11,8 @@ Blupool is the website. Vouch Pool is the name of the realm (the smart contract)
 | | |
 |---|---|
 | Website | https://blupool.vercel.app |
-| Realm (Onyx testnet, chain ID `onyx-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8` |
+| Realm, Onyx testnet (chain ID `onyx-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8` |
+| Realm, Gno.land mainnet (chain ID `gnoland-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8` ([view on gnoweb](https://gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8)) |
 | Demo video | _add link_ |
 | Source | https://github.com/MarkGeraldo34/blupool |
 
@@ -55,11 +56,31 @@ This does not stop a determined person with several real accounts. The aim is to
 
 These are not built yet. Points cannot be redeemed, so there is nothing to farm today, and these rules will go in before they can.
 
-### Mainnet and the verifier wallet
+### Deployments: testnet and mainnet
 
-`vouchpool8` is also deployed on Gno.land mainnet (`gnoland-1`) for the hackathon. The website and the Telegram bot stay on the Onyx testnet, so no real funds are involved in the demo.
+The same realm, `vouchpool8`, is deployed on both networks under the same address and path.
 
-The verifier wallet never sends GNOT to anyone. There is no gas gift for new vouchers: the code that once did this was removed, so it cannot be switched back on by a setting. Vouchers get test GNOT from the faucet linked in the site footer.
+| | Onyx testnet | Gno.land mainnet |
+|---|---|---|
+| Chain ID | `onyx-1` | `gnoland-1` |
+| Realm path | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8` | the same path |
+| Block | 1854631 | 2325306 |
+| Transaction | `xNqpmudkO6EFuU7C9ZUKVKSlVeoYzo6sbraYIMDd1wE=` | `+SUBV7iYv6b/sRpqkRR8+2XyJARzoSTwZwGQLFWXPKY=` |
+| Package review (GPAS) | Passed | Passed and enabled; it answers `Render("")` |
+| Used by | The website, the Telegram bot and the demo | Deployed for the hackathon; no site or bot is connected |
+
+You can read the mainnet realm yourself:
+
+```
+gnokey query vm/qeval -remote https://rpc.gno.land:443 \
+  -data 'gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8.Render("")'
+```
+
+The website and the Telegram bot stay on the Onyx testnet, so no real funds are involved in the demo. Nobody should deposit real GNOT into the mainnet realm yet, because it has not had an independent audit and the extra protections listed below are not built.
+
+On mainnet, the deployer address is both the verifier and the treasury, as it is the default on a fresh realm.
+
+**The verifier wallet never sends GNOT to anyone.** There is no gas gift for new vouchers: the code that once did this was removed, so it cannot be switched back on by a setting. Vouchers get test GNOT from the faucet linked in the site footer.
 
 ### Who can vouch
 
@@ -89,7 +110,7 @@ Where the rules are enforced:
 | 7-day expiry, 1 GNOT minimum, one open post per author | On chain | On chain |
 | 2% platform fee on released deposits | Not in v2 | On chain |
 
-The current realm passes its tests with `gno test`. It was deployed to the Onyx testnet on 13 December 2026, passed the testnet's package review, and answers queries on chain. Because these rules are on chain, someone sending transactions by hand cannot bypass them.
+The current realm passes its tests with `gno test`. It was deployed to the Onyx testnet on 14 December 2026 and to Gno.land mainnet on 16 December 2026. Both deployments passed the package review and answer queries on chain. Because these rules are on chain, someone sending transactions by hand cannot bypass them.
 
 ## Fake and misleading proof
 
@@ -163,11 +184,11 @@ The reviewer is a single trusted address, the same one that verifies vouchers, s
 
 - A convincing fake document will pass vouchers who do not look closely.
 - Someone with several old Telegram accounts could still run fake vouches. The one-account-per-wallet rule stops reuse, not many accounts.
-- Two people with eligible accounts could report an honest post and freeze it. There is no appeal yet.
+- Two people with eligible accounts could report an honest post and freeze it. The author can appeal once, and the reviewer decides, but the decision still rests on one reviewer address.
 - Reports can only stop money that has not moved. Without a challenge window, a deposit is released the moment the vouch count is reached.
 - The earlier v2 realm has no reports and no fingerprint. The proof link there is only visible, not committed.
 
-Blupool is a testnet project. It should not hold real funds without the protections above.
+Blupool is a hackathon project. Its demo runs on the testnet, and the mainnet realm is deployed but should not hold real funds without an audit and the protections above.
 
 ## How it is built
 
@@ -189,17 +210,18 @@ Tested:
 - The site was exercised in a headless browser against sample data: creating and restoring an account, posting, the vouch checklist, the deposit form, author history, share links, search and filters, at phone and desktop widths.
 - The Telegram login check has 11 automated tests.
 - A need was posted from the website's built-in account to the Onyx testnet on the earlier v2 realm.
-- `vouchpool6`, `vouchpool7` and `vouchpool8` are deployed on the testnet and return their page when queried.
+- `vouchpool6`, `vouchpool7` and `vouchpool8` are deployed on the testnet and return their page when queried. `vouchpool8` is also deployed on mainnet and returns its page there.
 - On the live `vouchpool8` realm, with the website and the Telegram bot: a voucher verified through the bot, a need was posted with the author's name, contact and goal, and a vouch, a deposit capped at the goal, a release with the 98% / 2% split and the exact-remainder rule for the second donor all worked.
 
 Not yet confirmed end to end:
 
+- Using the mainnet realm: it was deployed and answers queries, but no post, deposit or vouch has been sent to it.
 - Reports and appeals on the live testnet (they are covered by the realm's unit tests and by browser tests against sample data).
 - The 4-year age check uses an estimated Telegram ID cutoff that is set in an environment variable. It is an approximation, not an official figure.
 
 ## Known issues
 
-- **New packages take time to become readable on Onyx.** Packages deployed to Onyx go through a review queue (GPAS). While a package waits, the indexer shows the deployment as successful but queries return "package not found". `vouchpool6`, `vouchpool7` and `vouchpool8` have passed this step. `vouchpool7` (same code without author details and goals) stays deployed as a fallback. The earlier test deployments `vouchpool3`, `vouchpool4`, `vouchpool5` and `probe1` can be ignored.
+- **New packages take time to become readable.** Packages deployed to Onyx and to mainnet go through a review queue (GPAS), followed by a short delay before they are enabled. While a package waits, the indexer shows the deployment as successful but queries return "package not found". `vouchpool6`, `vouchpool7` and `vouchpool8` have passed this step. `vouchpool7` (same code without author details and goals) stays deployed as a fallback. The earlier test deployments `vouchpool3`, `vouchpool4`, `vouchpool5` and `probe1` can be ignored.
 - Vouchers verified on an earlier realm do not carry over to `vouchpool8`, because eligibility is stored per realm. Vouchers verify again on the current realm.
 - The Onyx RPC nodes are sometimes slow or return 502 errors. The site retries and falls back to a second node.
 
