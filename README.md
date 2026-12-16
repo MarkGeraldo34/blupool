@@ -13,7 +13,7 @@ Blupool is the website. Vouch Pool is the name of the realm (the smart contract)
 | Website | https://blupool.vercel.app |
 | Realm, Onyx testnet (chain ID `onyx-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8` |
 | Realm, Gno.land mainnet (chain ID `gnoland-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8` ([view on gnoweb](https://gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8)) |
-| Demo video | _add link_ |
+| Demo video | https://youtu.be/JRFHIKW89rQ |
 | Source | https://github.com/MarkGeraldo34/blupool |
 
 ## How it works
