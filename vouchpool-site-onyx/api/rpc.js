@@ -2,6 +2,9 @@
 // Settings (Vercel environment variables, all optional):
 //   RPC_URL       main node (default: Onyx testnet)
 //   RPC_FALLBACK  backup node tried for reads if the main one is slow or broken
+//   RPC_URL_MAINNET / RPC_FALLBACK_MAINNET  nodes for ?net=mainnet (default: https://rpc.gno.land:443, no backup)
+//   READ_ONLY     set to 1 to refuse every transaction on every network
+// Requests with ?net=mainnet read the mainnet and can never send a transaction.
 // Only queries and the broadcasting of already-signed transactions are allowed.
 // Keys never reach this function; the browser signs.
 
@@ -44,15 +47,24 @@ module.exports = async (req, res) => {
       return;
     }
   }
+  const net = (req.query && req.query.net) || ((req.url || "").match(/[?&]net=(\w+)/) || [])[1];
+  const mainnet = net === "mainnet";
+  if ((mainnet || process.env.READ_ONLY === "1") && body && !READ.has(body.method)) {
+    res.status(403).send(JSON.stringify({ error: { message: "This site is read-only." } }));
+    return;
+  }
   if (!body || !ALLOWED.has(body.method)) {
     res.status(403).send(JSON.stringify({ error: { message: "This method is not allowed." } }));
     return;
   }
 
-  const main = process.env.RPC_URL || DEFAULT_RPC;
-  const backup = process.env.RPC_FALLBACK || DEFAULT_FALLBACK;
+  const main = mainnet ? (process.env.RPC_URL_MAINNET || "https://rpc.gno.land:443") : (process.env.RPC_URL || DEFAULT_RPC);
+  // The default backup is a testnet node, so it is only used with a testnet main node.
+  // Mainnet never falls back to the testnet.
+  const mainIsTestnet = !process.env.RPC_URL || /testnets/.test(process.env.RPC_URL);
+  const backup = mainnet ? (process.env.RPC_FALLBACK_MAINNET || "") : (process.env.RPC_FALLBACK || (mainIsTestnet ? DEFAULT_FALLBACK : ""));
   // Reads may be retried on a backup node. A transaction is only sent to the main node.
-  const targets = READ.has(body.method) && backup !== main ? [main, backup] : [main];
+  const targets = READ.has(body.method) && backup && backup !== main ? [main, backup] : [main];
   const ms = READ.has(body.method) ? 12000 : 28000;
 
   const notes = [];
