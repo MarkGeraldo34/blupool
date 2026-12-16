@@ -13,7 +13,7 @@ Blupool is the website. Vouch Pool is the name of the realm (the smart contract)
 | Website | https://blupool.vercel.app |
 | Realm, Onyx testnet (chain ID `onyx-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8` |
 | Realm, Gno.land mainnet (chain ID `gnoland-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8` ([view on gnoweb](https://gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8)) |
-| Demo video | https://youtu.be/JRFHIKW89rQ |
+| Demo video | https://youtu.be/JRFHIKW89rQ?si=_RXXotPCGRDBt3is |
 | Source | https://github.com/MarkGeraldo34/blupool |
 
 ## How it works
@@ -67,7 +67,7 @@ The same realm, `vouchpool8`, is deployed on both networks under the same addres
 | Block | 1854631 | 2325306 |
 | Transaction | `xNqpmudkO6EFuU7C9ZUKVKSlVeoYzo6sbraYIMDd1wE=` | `+SUBV7iYv6b/sRpqkRR8+2XyJARzoSTwZwGQLFWXPKY=` |
 | Package review (GPAS) | Passed | Passed and enabled; it answers `Render("")` |
-| Used by | The website, the Telegram bot and the demo | Deployed for the hackathon; no site or bot is connected |
+| Used by | The website and the Telegram bot: use the Testnet / Mainnet switch at the top of the site (`?net=mainnet` opens mainnet) |
 
 You can read the mainnet realm yourself:
 
@@ -76,7 +76,11 @@ gnokey query vm/qeval -remote https://rpc.gno.land:443 \
   -data 'gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8.Render("")'
 ```
 
-The website and the Telegram bot stay on the Onyx testnet, so no real funds are involved in the demo. Nobody should deposit real GNOT into the mainnet realm yet, because it has not had an independent audit and the extra protections listed below are not built.
+The website serves both networks. It opens on the testnet, and a switch at the top changes to mainnet. On mainnet the same actions work with real GNOT: posting, vouching, depositing and appeals. The site shows a warning that this is unaudited hackathon software, and it limits one deposit and one goal to 10 GNOT. That limit is in the website only, not in the realm, and is set in `config.js` (`maxGnot`).
+
+Anyone using mainnet should keep amounts small. The realm has not had an independent audit, and the protections listed below are not built.
+
+The Telegram verifier is one key. It is the verifier on both realms, and it needs a little mainnet GNOT to pay gas when it marks a voucher as eligible. Vouchers verify separately on each network.
 
 On mainnet, the deployer address is both the verifier and the treasury, as it is the default on a fresh realm.
 
@@ -215,7 +219,7 @@ Tested:
 
 Not yet confirmed end to end:
 
-- Using the mainnet realm: it was deployed and answers queries, but no post, deposit or vouch has been sent to it.
+- Using the mainnet realm: it was deployed and answers queries. The website can use it through the network switch. Posts, deposits and vouches on mainnet are listed here once they have been tried.
 - Reports and appeals on the live testnet (they are covered by the realm's unit tests and by browser tests against sample data).
 - The 4-year age check uses an estimated Telegram ID cutoff that is set in an environment variable. It is an approximation, not an official figure.
 
