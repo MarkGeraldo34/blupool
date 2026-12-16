@@ -4,7 +4,7 @@
 //   RPC_FALLBACK  backup node tried for reads if the main one is slow or broken
 //   RPC_URL_MAINNET / RPC_FALLBACK_MAINNET  nodes for ?net=mainnet (default: https://rpc.gno.land:443, no backup)
 //   READ_ONLY     set to 1 to refuse every transaction on every network
-// Requests with ?net=mainnet read the mainnet and can never send a transaction.
+// Requests with ?net=mainnet go to the mainnet node (no testnet fallback).
 // Only queries and the broadcasting of already-signed transactions are allowed.
 // Keys never reach this function; the browser signs.
 
@@ -49,7 +49,7 @@ module.exports = async (req, res) => {
   }
   const net = (req.query && req.query.net) || ((req.url || "").match(/[?&]net=(\w+)/) || [])[1];
   const mainnet = net === "mainnet";
-  if ((mainnet || process.env.READ_ONLY === "1") && body && !READ.has(body.method)) {
+  if (process.env.READ_ONLY === "1" && body && !READ.has(body.method)) {
     res.status(403).send(JSON.stringify({ error: { message: "This site is read-only." } }));
     return;
   }

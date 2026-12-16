@@ -8,6 +8,7 @@
 //   REALM_PATH           realm path, e.g. gno.land/r/g1.../vouchpool2
 //   RPC_URL              node address (default: Onyx testnet)
 //   CHAIN_ID             default onyx-1 (unused for signing, shown in errors only)
+//   RPC_URL_MAINNET, REALM_PATH_MAINNET   used when the site asks for net "mainnet" (defaults: rpc.gno.land, REALM_PATH)
 //   (SPONSOR_UGNOT is no longer used: the verifier never sends GNOT to anyone.)
 
 const { validAddress, checkInitData, idHash, oldEnough } = require("./_lib");
@@ -31,7 +32,11 @@ async function openVerifier(env) {
   const { GnoWallet, GnoJSONRPCProvider } = require("./_gno.js");
   const wallet = await GnoWallet.fromMnemonic(env.VERIFIER_MNEMONIC);
   // Try the main node, then the backup, giving each 8 seconds to answer.
-  const nodes = [env.RPC_URL || DEFAULT_RPC, env.RPC_FALLBACK || "https://rpc.latest.testnets.gno.land:443"];
+  const main = env.RPC_URL || DEFAULT_RPC;
+  // The default backup is a testnet node, so a mainnet verifier never uses it.
+  const backup = env._net === "mainnet" ? (env.RPC_FALLBACK_MAINNET || "")
+    : (env.RPC_FALLBACK || (/testnets/.test(main) ? "https://rpc.latest.testnets.gno.land:443" : ""));
+  const nodes = [main].concat(backup && backup !== main ? [backup] : []);
   let last;
   for (const url of nodes) {
     try {
@@ -52,6 +57,16 @@ async function handle(req, res, env, deps) {
   let body = req.body;
   if (typeof body === "string") { try { body = JSON.parse(body); } catch (e) { body = null; } }
   if (!body) return send(res, 400, { error: "Send JSON with initData and address." });
+
+  // net: "mainnet" marks the address on the mainnet copy of the realm (same path, real chain).
+  // The same verifier key signs on both networks, so it must be the verifier on each realm.
+  if (body.net === "mainnet") {
+    env = Object.assign({}, env, {
+      _net: "mainnet",
+      RPC_URL: env.RPC_URL_MAINNET || "https://rpc.gno.land:443",
+      REALM_PATH: env.REALM_PATH_MAINNET || env.REALM_PATH,
+    });
+  }
 
   if (!env.TELEGRAM_BOT_TOKEN || !env.VERIFIER_MNEMONIC || !env.ID_HASH_SECRET || !env.REALM_PATH || !env.TG_ID_CUTOFF) {
     return send(res, 503, { error: "The verifier is not set up yet." });
