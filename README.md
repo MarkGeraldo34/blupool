@@ -55,6 +55,12 @@ This does not stop a determined person with several real accounts. The aim is to
 
 These are not built yet. Points cannot be redeemed, so there is nothing to farm today, and these rules will go in before they can.
 
+### Mainnet and the verifier wallet
+
+`vouchpool8` is also deployed on Gno.land mainnet (`gnoland-1`) for the hackathon. The website and the Telegram bot stay on the Onyx testnet, so no real funds are involved in the demo.
+
+The verifier wallet never sends GNOT to anyone. There is no gas gift for new vouchers: the code that once did this was removed, so it cannot be switched back on by a setting. Vouchers get test GNOT from the faucet linked in the site footer.
+
 ### Who can vouch
 
 Vouchers prove they have a Telegram account that is at least 4 years old. They open the Blupool Telegram Mini App, a small server function checks Telegram's signed login data, and a verifier address marks the voucher's wallet address as eligible on chain. Only a keyed hash of the Telegram ID is stored, never the ID itself. One Telegram account can be linked to one wallet address.
