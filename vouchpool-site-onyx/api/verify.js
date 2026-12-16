@@ -8,7 +8,7 @@
 //   REALM_PATH           realm path, e.g. gno.land/r/g1.../vouchpool2
 //   RPC_URL              node address (default: Onyx testnet)
 //   CHAIN_ID             default onyx-1 (unused for signing, shown in errors only)
-//   SPONSOR_UGNOT        optional: gas money sent to a newly verified address (default 0)
+//   (SPONSOR_UGNOT is no longer used: the verifier never sends GNOT to anyone.)
 
 const { validAddress, checkInitData, idHash, oldEnough } = require("./_lib");
 
@@ -87,17 +87,8 @@ async function handle(req, res, env, deps) {
       }
       return send(res, 502, { error: "The chain rejected the verification." });
     }
-    let funded = false;
-    const sponsor = Number(env.SPONSOR_UGNOT || 0);
-    if (sponsor > 0) {
-      try {
-        const bal = await (deps.balanceOf ? deps.balanceOf(wallet, body.address) : wallet.getProvider().getBalance(body.address, "ugnot"));
-        if (bal < sponsor) {
-          const t = await wallet.transferFunds(body.address, new Map([["ugnot", sponsor]]), (deps.endpoint || "broadcast_tx_commit"), FEE);
-          funded = !chainError(t);
-        }
-      } catch (e) { /* the mark already succeeded; funding is a bonus */ }
-    }
+    // No gas gift: the verifier wallet never sends GNOT to a voucher, whatever the settings.
+    const funded = false;
     return send(res, 200, { verified: true, funded });
   } catch (e) {
     console.error("verify failed:", e && e.stack ? e.stack : e);
