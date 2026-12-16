@@ -2,6 +2,20 @@
   "use strict";
 
   var C = window.VOUCHPOOL_CONFIG;
+
+  // Which network the site shows: ?net=mainnet or ?net=testnet in the address, else the last choice, else testnet.
+  var NET = (function () {
+    var n = C.defaultNetwork || "testnet";
+    try {
+      var q = /[?&]net=(mainnet|testnet)\b/.exec(location.search);
+      if (q) { n = q[1]; localStorage.setItem("blupool-net", n); }
+      else { var saved = localStorage.getItem("blupool-net"); if (saved === "mainnet" || saved === "testnet") n = saved; }
+    } catch (e) { /* storage blocked: use the default */ }
+    return C.networks && C.networks[n] ? n : "testnet";
+  })();
+  if (C.networks && C.networks[NET]) Object.keys(C.networks[NET]).forEach(function (k) { C[k] = C.networks[NET][k]; });
+  if (NET === "mainnet") C.proxyPath = C.proxyPath + "?net=mainnet";
+  function switchNet(n) { location.href = location.pathname + "?net=" + n + location.hash; }
   var UG = 1000000; // ugnot per GNOT
   var app = document.getElementById("app");
   var state = { address: "", me: null, mode: "", balance: null, fresh: "" };
@@ -326,6 +340,7 @@
     opts = opts || {};
     var note = h("p", { class: "form-note", "aria-live": "polite" });
     var btn = h("button", { class: "btn" + (opts.cls ? " " + opts.cls : ""), type: "button", text: label });
+    if (C.readOnly) { opts.disabledReason = "Mainnet is a read-only view. Switch to Testnet at the top to take actions."; }
     if (opts.disabledReason) { btn.disabled = true; note.textContent = opts.disabledReason; }
     btn.addEventListener("click", async function () {
       if (typeof args === "function") {
@@ -1441,6 +1456,19 @@
 
   // ----------------------------------------------------------------- router
 
+  // The mainnet copy of the site only reads the chain. Posting, vouching and
+  // depositing happen on the testnet site.
+  function viewReadOnly() {
+    var app = document.getElementById("app");
+    app.textContent = "";
+    app.appendChild(h("section", { class: "page ro-page" }, [
+      h("h1", { text: "This is a read-only view" }),
+      h("p", { text: "You are looking at the Blupool realm on Gno.land mainnet. This view only reads the chain, so posting, vouching and depositing are switched off." }),
+      h("p", { text: "To try the full flow with free test GNOT, switch to Testnet." }),
+      h("p", {}, [h("button", { class: "btn", type: "button", text: "Switch to Testnet", onclick: function () { switchNet("testnet"); } })])
+    ]));
+  }
+
   function route() {
     var token = ++renderToken;
     var hash = location.hash.replace(/^#/, "") || "/";
@@ -1450,7 +1478,8 @@
       var a = document.querySelector('nav a[data-nav="' + name + '"]');
       if (a) a.setAttribute("aria-current", "page");
     }
-    if (hash === "/new") { mark("new"); viewNew(); }
+    if (C.readOnly && (hash === "/new" || hash === "/account" || hash === "/verify")) { viewReadOnly(); }
+    else if (hash === "/new") { mark("new"); viewNew(); }
     else if (hash === "/account") { mark("account"); viewAccount(); }
     else if (hash === "/verify") { mark("verify"); viewVerify(); }
     else if ((m = hash.match(/^\/post\/(\d+)$/))) { viewPost(parseInt(m[1], 10), token); }
@@ -1461,6 +1490,20 @@
   // ------------------------------------------------------------------- boot
 
   function boot() {
+    var mainnet = NET === "mainnet";
+    if (mainnet) document.documentElement.classList.add("readonly");
+    var msg = document.getElementById("net-msg");
+    if (msg) msg.textContent = mainnet
+      ? "Mainnet: a read-only view of the Blupool realm. Nothing here can be changed from this site."
+      : "Testnet: try Blupool with free test GNOT. Switch to Mainnet to see the deployed realm.";
+    document.querySelectorAll("#net-bar [data-net]").forEach(function (a) {
+      if (a.getAttribute("data-net") === NET) a.setAttribute("aria-current", "true");
+      a.addEventListener("click", function (e) { e.preventDefault(); if (a.getAttribute("data-net") !== NET) switchNet(a.getAttribute("data-net")); });
+    });
+    if (mainnet) {
+      var fb = document.querySelector(".foot-base p");
+      if (fb) fb.textContent = "A read-only view of the Blupool realm on Gno.land mainnet. It only reads the chain, holds no funds and sends no transactions. The full demo runs on the Onyx testnet.";
+    }
     var fr = document.getElementById("foot-realm");
     if (fr) fr.textContent = C.realm + " on " + C.chainId;
     drawWallet();

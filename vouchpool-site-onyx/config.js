@@ -33,6 +33,15 @@ window.VOUCHPOOL_CONFIG = {
   // whose CreatePost does not take these values.
   postDetails: true,
 
+  // The site can show two networks with a switch at the top. The settings above
+  // are the testnet ones. Mainnet is a read-only view of the same realm path:
+  // reads work, every action is switched off (the API refuses transactions too).
+  networks: {
+    testnet: { chainId: "onyx-1", publicRpc: "https://rpc.onyx.testnets.gno.land:443", readOnly: false },
+    mainnet: { chainId: "gnoland-1", publicRpc: "https://rpc.gno.land:443", readOnly: true }
+  },
+  defaultNetwork: "testnet",
+
   // Transaction fee settings sent to the wallet. If the wallet says the fee is
   // too low, raise gasFee. Units are ugnot.
   gasFee: 2000000,

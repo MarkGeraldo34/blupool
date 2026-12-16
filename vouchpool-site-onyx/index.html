@@ -17,10 +17,17 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="apple-touch-icon" href="icon-180.png">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
   <a class="skip" href="#app">Skip to content</a>
+  <div id="net-bar" class="net-bar">
+    <span id="net-msg"></span>
+    <div class="net-toggle" role="group" aria-label="Network">
+      <a href="?net=testnet" data-net="testnet">Testnet</a>
+      <a href="?net=mainnet" data-net="mainnet">Mainnet</a>
+    </div>
+  </div>
   <header class="top">
     <a class="brand" href="#/">
       <img src="favicon.svg" width="40" height="40" alt="">
@@ -59,13 +66,13 @@
       </nav>
     </div>
     <div class="foot-base">
-      <p>Runs on the Gno.land Onyx testnet. The same realm is also deployed on Gno.land mainnet, and this site is not connected to it. Test GNOT has no real value. Your key signs actions on this device, and the site never holds your money.</p>
+      <p>Runs on the Gno.land Onyx testnet. The same realm is also deployed on Gno.land mainnet: use the switch at the top for a read-only view. Test GNOT has no real value. Your key signs actions on this device, and the site never holds your money.</p>
       <p class="foot-realm">Realm <span id="foot-realm"></span></p>
     </div>
   </footer>
   <div id="toasts" role="status" aria-live="polite"></div>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="config.js?v=20"></script>
-  <script src="app.js?v=20"></script>
+  <script src="config.js?v=22"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>

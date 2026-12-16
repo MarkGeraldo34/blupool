@@ -601,3 +601,13 @@ details[open] > summary .chev::before { transform: translateY(1px) rotate(-135de
 .vp-note p, .link-help ul, .doc-check .hint, .fee-note, .g-back p { color: var(--gold); }
 .link-help b, .g-back p strong { color: var(--gold); font-weight: 800; }
 .form-note.bad, .hint.bad, .seal-result.bad { color: var(--danger); }
+
+/* ---- Network switch and read-only mainnet view ---- */
+.net-bar { background: #1b2250; color: #fff; font-size: 0.9rem; padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; }
+.net-toggle { display: inline-flex; background: rgba(255,255,255,.12); border-radius: 999px; padding: 3px; }
+.net-toggle a { color: #fff; text-decoration: none; font-weight: 700; padding: 4px 14px; border-radius: 999px; }
+.net-toggle a[aria-current="true"] { background: #f2b632; color: #1b2250; }
+.net-toggle a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.readonly #wallet, .readonly nav a[data-nav="new"], .readonly nav a[data-nav="verify"], .readonly nav a[data-nav="account"] { display: none; }
+.ro-page { max-width: 62ch; }
+.ro-page p { margin: 0 0 14px; }
