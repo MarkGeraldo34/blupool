@@ -1195,7 +1195,7 @@
 
     var proofKids = [
       h("div", { class: "field" }, [h("label", { for: "p", text: V3 ? "Proof link" : "Link or hash" }), proof,
-        h("p", { class: "hint", text: V3 ? "A link that opens the original file, the same one you attach below. Upload photos as files, not through a chat app." : "A link to a bill, letter, report or photo, or a hash of a document. Everyone can see it." }),
+        
         linkHelp()])
     ];
     if (V3) proofKids.push(h("div", { class: "field" }, [h("label", { for: "pd", text: "Proof document" }), docFile, docNote]));
@@ -1215,10 +1215,10 @@
       ])]),
       h("div", { class: "vp-body" }, [
         h("section", { class: "vp-main np-form" }, [
-          section(1, "The headline", "Say what you need in plain words.", [
+          section(1, "The headline", "", [
             h("div", { class: "field" }, [title, h("div", { class: "np-meta" }, [counter(title, 120)])])
           ]),
-          DETAILS ? section(2, "About you", "Vouchers and donors use this to check you are a real person. It is public on the chain and cannot be removed.", [
+          DETAILS ? section(2, "About you", "", [
             h("div", { class: "field" }, [h("label", { for: "nm", text: "Your name" }), nameIn]),
             h("div", { class: "field" }, [h("label", { for: "ct", text: "Email or phone number" }), contactIn,
               h("p", { class: "hint", text: "Use a contact you are happy for anyone to see." })])
@@ -1226,9 +1226,9 @@
           section(DETAILS ? 3 : 2, "Your story", "What happened and what you need.", [
             h("div", { class: "field" }, [body, h("div", { class: "np-meta" }, [counter(body, 2000)])]),
             DETAILS ? h("div", { class: "field" }, [h("label", { for: "gl", text: "How much GNOT do you need?" }), goalIn,
-              h("p", { class: "hint", text: "Donors can give up to this amount in total. If the first donor gives less, the rest is kept for the second donor. Donors give the amount before Blupool's 2%, so you receive 98% of it." })]) : null
+              ]) : null
           ]),
-          section(DETAILS ? 4 : 3, "Your proof", V3 ? "You can fix the link until your first vouch or deposit, then it is locked." : "", proofKids),
+          section(DETAILS ? 4 : 3, "Your proof", "", proofKids),
           h("p", { class: "hint", text: "You can have one open post at a time." }),
           publish
         ]),
