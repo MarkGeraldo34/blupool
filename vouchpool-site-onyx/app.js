@@ -943,7 +943,7 @@
       var pct = Math.max(0, Math.min(100, Math.round((p.raised || 0) * 100 / p.goal)));
       var left = typeof p.remaining === "number" ? p.remaining : p.goal - (p.raised || 0);
       col.appendChild(h("div", { class: "goal" }, [
-        h("div", { class: "goal-top" }, [h("span", { text: pct + "%" })]),
+        h("div", { class: "goal-top" }, [h("strong", { text: gnot(p.raised || 0) + " of " + gnot(p.goal) }), h("span", { text: pct + "%" })]),
         h("div", { class: "goal-bar", role: "img", "aria-label": pct + " percent of the goal released" }, [h("i", { style: "width:" + pct + "%" })])
       ]));
     }

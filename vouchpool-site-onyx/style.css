@@ -586,7 +586,7 @@ details[open] > summary .chev::before { transform: translateY(1px) rotate(-135de
 .contact-line a { font-weight: 700; overflow-wrap: anywhere; }
 .contact-hint { color: var(--muted); font-size: 0.85rem; flex-basis: 100%; }
 .goal { max-width: 62ch; margin: 0 0 20px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
-.goal-top { display: flex; justify-content: flex-end; align-items: baseline; gap: 10px; }
+.goal-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .goal-top strong { font: 800 1.05rem/1.3 var(--display); }
 .goal-top span { color: var(--muted); font-weight: 700; font-size: 0.9rem; }
 .goal-bar { height: 10px; margin: 8px 0; border-radius: 999px; background: var(--sunk); overflow: hidden; }
