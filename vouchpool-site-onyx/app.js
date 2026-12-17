@@ -340,7 +340,7 @@
     opts = opts || {};
     var note = h("p", { class: "form-note", "aria-live": "polite" });
     var btn = h("button", { class: "btn" + (opts.cls ? " " + opts.cls : ""), type: "button", text: label });
-    if (opts.disabledReason) { btn.disabled = true; note.textContent = opts.disabledReason; }
+    if (opts.disabledReason) { btn.disabled = true; note.textContent = opts.quiet ? "" : opts.disabledReason; }
     btn.addEventListener("click", async function () {
       if (typeof args === "function") {
         var built = args();
@@ -782,9 +782,6 @@
       h("span", { class: "chip" + (p.locked ? " ok" : ""), text: p.locked ? "Locked" : "Link still editable" })
     ]));
     out.appendChild(h("code", { class: "seal-hash", text: p.proofHash }));
-    out.appendChild(h("p", { class: "hint", text: p.locked
-      ? "The author committed to this fingerprint when posting. The proof link can no longer be changed, because the post has a vouch or a deposit."
-      : "The author committed to this fingerprint when posting. The link can be edited until the first vouch or deposit. The fingerprint never changes." }));
     var result = h("p", { class: "seal-result", "aria-live": "polite" });
     var pick = h("input", { id: "seal-file", type: "file" });
     pick.addEventListener("change", async function () {
@@ -939,19 +936,15 @@
     if (p.contact) {
       var cHref = /@/.test(p.contact) ? "mailto:" + p.contact : "tel:" + p.contact.replace(/[^\d+]/g, "");
       col.appendChild(h("p", { class: "contact-line" }, [
-        h("span", { text: "Contact: " }), h("a", { href: cHref, text: p.contact }),
-        h("span", { class: "contact-hint", text: "Use this to check the author is real before you vouch or deposit." })
+        h("span", { text: "Contact: " }), h("a", { href: cHref, text: p.contact })
       ]));
     }
     if (typeof p.goal === "number" && p.goal > 0) {
       var pct = Math.max(0, Math.min(100, Math.round((p.raised || 0) * 100 / p.goal)));
       var left = typeof p.remaining === "number" ? p.remaining : p.goal - (p.raised || 0);
       col.appendChild(h("div", { class: "goal" }, [
-        h("div", { class: "goal-top" }, [h("strong", { text: gnot(p.raised || 0) + " of " + gnot(p.goal) }), h("span", { text: pct + "%" })]),
-        h("div", { class: "goal-bar", role: "img", "aria-label": pct + " percent of the goal released" }, [h("i", { style: "width:" + pct + "%" })]),
-        h("p", { class: "goal-note", text: left <= 0 ? "The goal has been reached."
-          : (p.raised || 0) > 0 ? gnot(left) + " is reserved for the second donor, who gives exactly that."
-          : gnot(left) + " still needed. One donor can give up to that." })
+        h("div", { class: "goal-top" }, [h("span", { text: pct + "%" })]),
+        h("div", { class: "goal-bar", role: "img", "aria-label": pct + " percent of the goal released" }, [h("i", { style: "width:" + pct + "%" })])
       ]));
     }
     if (p.frozen) {
@@ -973,7 +966,6 @@
       proof.appendChild(document.createTextNode(p.proof));
     }
     col.appendChild(proof);
-    col.appendChild(h("p", { class: "hint", text: "The chain cannot check proof. Open it, judge it, and only then vouch or give." }));
     if (V3 && p.proofHash) col.appendChild(proofSeal(p, isAuthor));
     var historyBody = h("div", { class: "history-body", "aria-live": "polite" }, [h("p", { class: "muted", text: "Checking this author's history…" })]);
     var history = h("details", { class: "history" }, [
@@ -1017,7 +1009,7 @@
         ])
       ]));
     }
-    var vouchAct = actionButtons("Vouch", "Vouch", [p.id], 0, route, { disabledReason: reason, noCmd: true, cls: "wide", done: "Vouch sent. It can take a few seconds to show up." });
+    var vouchAct = actionButtons("Vouch", "Vouch", [p.id], 0, route, { disabledReason: reason, quiet: reason === "This account is not verified as a voucher yet.", noCmd: true, cls: "wide", done: "Vouch sent. It can take a few seconds to show up." });
     if (!reason) {
       var vbtn = vouchAct.querySelector(".btn");
       var sure = h("input", { id: "sure", type: "checkbox" });
@@ -1079,7 +1071,7 @@
       if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
     } });
     if (giveReason) depBtn.disabled = true;
-    acts.appendChild(h("div", { class: "action" }, [h("div", { class: "action-buttons" }, [depBtn]), giveReason ? h("p", { class: "form-note", text: giveReason }) : null]));
+    acts.appendChild(h("div", { class: "action" }, [h("div", { class: "action-buttons" }, [depBtn]), giveReason && !/^A deposit is already waiting/.test(giveReason) ? h("p", { class: "form-note", text: giveReason }) : null]));
 
     if (isAuthor && !p.closed) {
       acts.appendChild(actionButtons("Close post", "ClosePost", [p.id], 0, route, {
