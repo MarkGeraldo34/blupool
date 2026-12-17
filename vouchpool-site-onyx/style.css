@@ -81,8 +81,8 @@ a { color: var(--link); text-underline-offset: 3px; }
   position: sticky; top: 0; z-index: 30;
   display: flex; align-items: center; gap: 12px 28px;
   padding: 10px max(16px, calc((100vw - 1080px) / 2));
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  background: #1b2250;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 .brand { display: flex; align-items: center; gap: 10px; font: 800 1.4rem/1 var(--display); color: var(--ink); text-decoration: none; letter-spacing: -0.02em; }
 .brand img { width: 40px; height: 40px; flex: none; border-radius: 10px; box-shadow: 0 2px 8px -2px rgba(36, 48, 113, 0.5); }
@@ -630,3 +630,30 @@ details[open] > summary .chev::before { transform: translateY(1px) rotate(-135de
 .filter-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 10px; min-width: 230px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.14); }
 .filter-menu[hidden] { display: none; }
 .filter-menu .filter { justify-content: space-between; width: 100%; border-radius: 12px; text-align: left; }
+
+
+/* ---- Header: one dark bar that flows into the page banner ---- */
+.top { gap: 10px 22px; padding-top: 12px; padding-bottom: 12px; color: #fff; }
+.top .brand { color: #fff; font-size: 1.35rem; }
+.top .brand img { width: 36px; height: 36px; border-radius: 10px; box-shadow: 0 0 0 1.5px rgba(242, 182, 50, 0.7); }
+.net-switch { display: inline-flex; margin-left: auto; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.10); }
+.net-switch a { color: #cfd5f3; text-decoration: none; font-weight: 700; font-size: 0.8rem; line-height: 1; padding: 7px 11px; border-radius: 999px; }
+.net-switch a[aria-current="true"] { background: #f2b632; color: #1b2250; }
+.net-switch a:not([aria-current="true"]):hover { color: #fff; }
+.net-switch a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.top #wallet { margin-left: 0; }
+.top #wallet .btn { background: #f2b632; border-color: #f2b632; color: #1b2250; padding: 10px 16px; font-size: 0.92rem; }
+.top #wallet .btn:hover { filter: brightness(1.06); }
+.top #wallet a.who { background: rgba(255, 255, 255, 0.10); color: #fff; }
+.top #wallet a.who:hover { outline-color: rgba(255, 255, 255, 0.3); }
+.top #wallet .who, .top #wallet .who * { color: #fff; }
+@media (min-width: 860px) {
+  .top nav[aria-label="Main"] { margin-left: 8px; }
+  .top nav[aria-label="Main"] a { color: #cfd5f3; }
+  .top nav[aria-label="Main"] a:hover { background: rgba(255, 255, 255, 0.10); color: #fff; }
+  .top nav[aria-label="Main"] a[aria-current="page"] { background: rgba(255, 255, 255, 0.14); color: #fff; }
+  .top nav[aria-label="Main"] a[aria-current="page"] svg { stroke: #f2b632; }
+  .net-switch { margin-left: 0; }
+  .net-switch a { font-size: 0.85rem; padding: 8px 14px; }
+}
+@media (max-width: 420px) { .top { gap: 8px 10px; } .top .brand { font-size: 1.2rem; gap: 8px; } .top .brand img { width: 32px; height: 32px; } .net-switch a { padding: 7px 9px; font-size: 0.76rem; } .top #wallet .btn { padding: 9px 12px; } }
