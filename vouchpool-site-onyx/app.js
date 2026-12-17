@@ -1293,25 +1293,142 @@
     }
 
     page.appendChild(h("p", { class: "lead", text: state.mode === "local" ? "Your key lives in this browser." : "Signed in with the Adena wallet." }));
-    var info = h("section", { class: "panel" }, [
-      h("h2", { text: "Address" }),
-      h("p", { class: "muted", text: state.address }),
-      h("button", { class: "btn small ghost", type: "button", text: "Copy address", onclick: function () { copy(state.address, "Address copied."); } })
-    ]);
-    page.appendChild(info);
 
+    // ---- balance card with the three money actions
+    var SEND_FEE_UG = 1000000, SEND_GAS = 20000000;
+    var ICON = {
+      deposit: '<path d="M12 4v11M7.500 10.500L12 15l4.500-4.500M5 19h14"/>',
+      send: '<path d="M5 12h13M13 6.500L18.500 12 13 17.500"/>',
+      withdraw: '<path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M5 19h14"/>'
+    };
+    function icon(name) {
+      var s = h("span", { class: "acct-ico", "aria-hidden": "true" });
+      s.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICON[name] + "</svg>";
+      return s;
+    }
+    var balNum = h("strong", { class: "acct-bal-n" });
+    function paintBalance() {
+      var b = state.balance;
+      balNum.textContent = state.mode !== "local" ? "Adena" : (b === null || b === undefined) ? "…" : String(Number((b / UG).toFixed(6)));
+    }
+    paintBalance();
+    var refreshBtn = h("button", { class: "acct-refresh", type: "button", "aria-label": "Refresh balance", title: "Refresh balance" });
+    refreshBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.400-5.700M20 4v5h-5"/></svg>';
+    refreshBtn.addEventListener("click", async function () { refreshBtn.classList.add("spin"); await refreshBalance(); paintBalance(); refreshBtn.classList.remove("spin"); });
+    if (state.mode === "local" && (state.balance === null || state.balance === undefined)) { refreshBalance().then(paintBalance); }
+
+    var sheet = h("div", { class: "acct-sheet", "aria-live": "polite" });
+    var tabs = {}, openTab = "";
+    function openSheet(name) {
+      openTab = openTab === name ? "" : name;
+      Object.keys(tabs).forEach(function (k) { tabs[k].setAttribute("aria-expanded", k === openTab ? "true" : "false"); });
+      sheet.textContent = "";
+      if (!openTab) return;
+      sheet.appendChild({ deposit: depositPanel, send: function () { return sendPanel(false); }, withdraw: function () { return sendPanel(true); } }[openTab]());
+    }
+    function actionBtn(name, label) {
+      var b = h("button", { class: "acct-act", type: "button", "aria-expanded": "false", onclick: function () { openSheet(name); } }, [icon(name), h("span", { text: label })]);
+      tabs[name] = b;
+      return b;
+    }
+
+    function depositPanel() {
+      var kids = [
+        h("h2", { text: "Deposit GNOT" }),
+        h("p", { class: "muted", text: C.real ? "Send GNOT to this address from an exchange or another wallet. Use the Gno.land network (gnoland-1) only. Anything sent on another network is lost." : "Get free test GNOT from the faucet, or send some from another test account." }),
+        h("p", { class: "acct-addr", text: state.address }),
+        h("div", { class: "acct-row" }, [
+          h("button", { class: "btn small", type: "button", text: "Copy address", onclick: function () { copy(state.address, "Address copied."); } }),
+          C.real ? null : h("a", { class: "btn small ghost", href: C.faucetUrl || "https://faucet.gno.land", target: "_blank", rel: "noopener noreferrer", text: "Open the faucet" })
+        ])
+      ];
+      return h("section", { class: "acct-card" }, kids);
+    }
+
+    function sendPanel(isWithdraw) {
+      var to = h("input", { id: "sd-to", type: "text", autocomplete: "off", spellcheck: "false", placeholder: "g1…" });
+      var amt = h("input", { id: "sd-amt", type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "0.0" });
+      var note = h("p", { class: "form-note", "aria-live": "polite" });
+      var sure = isWithdraw ? h("input", { id: "sd-ok", type: "checkbox" }) : null;
+      var go = h("button", { class: "btn", type: "button", text: isWithdraw ? "Withdraw" : "Send GNOT" });
+      var maxUg = (state.balance === null || state.balance === undefined) ? null : Math.max(0, state.balance - SEND_FEE_UG);
+      var maxBtn = (state.mode === "local" && maxUg !== null) ? h("button", { class: "acct-max", type: "button", text: "Max", onclick: function () { amt.value = String(Number((maxUg / UG).toFixed(6))); } }) : null;
+      go.addEventListener("click", async function () {
+        note.className = "form-note";
+        var addr = to.value.trim(), a = amt.value.trim().replace(",", ".");
+        if (!/^g1[a-z0-9]{38}$/.test(addr)) { note.className = "form-note bad"; note.textContent = "Enter a full Gno.land address that starts with g1."; return; }
+        if (addr === state.address) { note.className = "form-note bad"; note.textContent = "That is your own address."; return; }
+        if (!/^\d+(\.\d{1,6})?$/.test(a) || Number(a) <= 0) { note.className = "form-note bad"; note.textContent = "Enter an amount in GNOT, up to 6 decimals."; return; }
+        var ug = Math.round(Number(a) * UG);
+        if (state.mode === "local" && state.balance !== null && state.balance !== undefined && ug + SEND_FEE_UG > state.balance) {
+          note.className = "form-note bad"; note.textContent = "Not enough GNOT. You need the amount plus a " + gnot(SEND_FEE_UG) + " network fee."; return;
+        }
+        if (sure && !sure.checked) { note.className = "form-note bad"; note.textContent = "Tick the box to confirm the address is right."; return; }
+        if (C.real && !confirm((isWithdraw ? "Withdraw " : "Send ") + gnot(ug) + " of REAL GNOT to\n" + addr + "\n\nThis cannot be undone.")) return;
+        go.disabled = true; note.textContent = "Sending to the chain…";
+        try {
+          if (state.mode === "local") {
+            if (!localWallet) throw new Error("Your key is not loaded. Reload the page.");
+            await ensureProvider();
+            var res = await localWallet.transferFunds(addr, new Map([["ugnot", ug]]), lib.TransactionEndpoint.BROADCAST_TX_COMMIT,
+              { gas_wanted: BigInt(SEND_GAS), gas_fee: SEND_FEE_UG + "ugnot" });
+            var bad = (res.check_tx && res.check_tx.ResponseBase && res.check_tx.ResponseBase.Error) ||
+                      (res.deliver_tx && res.deliver_tx.ResponseBase && res.deliver_tx.ResponseBase.Error);
+            if (bad) {
+              var log = (res.deliver_tx && res.deliver_tx.ResponseBase && res.deliver_tx.ResponseBase.Log) ||
+                        (res.check_tx && res.check_tx.ResponseBase && res.check_tx.ResponseBase.Log) || "";
+              throw new Error(cleanLog(log) || "The chain rejected the transfer.");
+            }
+          } else {
+            if (!adenaReady()) throw new Error("No wallet found.");
+            var out = await window.adena.DoContract({ messages: [{ type: "/bank.MsgSend", value: { from_address: state.address, to_address: addr, amount: ug + "ugnot" } }], gasFee: SEND_FEE_UG, gasWanted: SEND_GAS });
+            if (out && out.status && out.status !== "success") throw new Error(out.message || "The wallet reported that the transfer failed.");
+          }
+          toast((isWithdraw ? "Withdrew " : "Sent ") + gnot(ug) + " to " + short(addr) + ".");
+          await refreshBalance();
+          viewAccount();
+        } catch (e) {
+          note.className = "form-note bad"; note.textContent = (e && e.message) || "That did not work."; go.disabled = false;
+        }
+      });
+      return h("section", { class: "acct-card" }, [
+        h("h2", { text: isWithdraw ? "Withdraw to an exchange or wallet" : "Send GNOT" }),
+        h("p", { class: "muted", text: isWithdraw
+          ? "Move GNOT out of Blupool to your own exchange or wallet. Check that it accepts GNOT on Gno.land (" + C.chainId + "). A wrong address cannot be recovered."
+          : "Send GNOT to another Gno.land address. Blupool adds nothing; the only cost is the network fee." }),
+        h("div", { class: "field" }, [h("label", { for: "sd-to", text: isWithdraw ? "Withdraw to address" : "Send to address" }), to]),
+        h("div", { class: "field" }, [h("label", { for: "sd-amt", text: "Amount in GNOT" }), h("div", { class: "acct-amt" }, [amt, maxBtn]),
+          h("p", { class: "hint", text: "Network fee: " + gnot(SEND_FEE_UG) + " on top of the amount." })]),
+        sure ? h("label", { class: "acct-check", for: "sd-ok" }, [sure, h("span", { text: "I checked the address and the network." })]) : null,
+        go, note
+      ]);
+    }
+
+    page.appendChild(h("section", { class: "acct-hero" }, [
+      h("div", { class: "acct-hero-top" }, [
+        h("span", { class: "acct-net", text: C.real ? "Mainnet · real GNOT" : "Testnet · free test GNOT" }),
+        refreshBtn
+      ]),
+      h("p", { class: "acct-bal" }, [balNum, state.mode === "local" ? h("span", { text: " GNOT" }) : null]),
+      h("button", { class: "acct-addr-pill", type: "button", title: "Copy address", onclick: function () { copy(state.address, "Address copied."); } }, [state.address.slice(0, 9) + "…" + state.address.slice(-6), h("span", { text: "Copy" })]),
+      h("div", { class: "acct-acts" }, [actionBtn("deposit", "Deposit"), actionBtn("send", "Send"), actionBtn("withdraw", "Withdraw")])
+    ]));
+    page.appendChild(sheet);
+
+    // ---- points
     var pts = state.me ? state.me.points : null;
     if (pts === null && !state.meRetried) { state.meRetried = true; refreshMe().then(function () { state.meRetried = false; if (state.me && location.hash === "#/account") { drawWallet(); viewAccount(); } }); }
-    page.appendChild(h("section", { class: "panel points-panel", id: "points" }, [
-      h("h2", { text: "Your points" }),
-      h("p", { class: "points-n" }, [h("strong", { text: pts === null || pts === undefined ? "?" : String(pts) }), h("span", { text: pts === 1 ? " point" : " points" })]),
-      h("p", { class: "muted", text: pts === null || pts === undefined ? "Could not read your points from the chain. Reload to try again." : "You earn 1 point for every whole GNOT of your deposits that is released to an author." }),
-      h("p", { class: "muted", text: state.me ? (state.me.eligible ? "You are a verified voucher." : "You are not a verified voucher yet.") : "" })
+    page.appendChild(h("section", { class: "acct-card points-panel", id: "points" }, [
+      h("div", { class: "acct-pts" }, [
+        h("p", { class: "points-n" }, [h("strong", { text: pts === null || pts === undefined ? "?" : String(pts) }), h("span", { text: pts === 1 ? " point" : " points" })]),
+        state.me ? h("span", { class: "acct-badge" + (state.me.eligible ? " on" : ""), text: state.me.eligible ? "Verified voucher" : "Not verified yet" }) : null
+      ]),
+      h("p", { class: "muted", text: pts === null || pts === undefined ? "Could not read your points from the chain. Reload to try again." : "You earn 1 point for every whole GNOT of your deposits that is released to an author." })
     ]));
 
     if (state.mode === "local") {
       if (state.fresh) {
-        page.appendChild(h("section", { class: "panel" }, [
+        page.appendChild(h("section", { class: "acct-card" }, [
           h("h2", { text: "Save your phrase now" }),
           h("p", { text: "These 24 words are the only way to get this account back on another device or after clearing your browser. Write them down and keep them private." }),
           h("p", { class: "phrase", text: state.fresh }),
@@ -1319,27 +1436,22 @@
           h("button", { class: "btn small ghost", type: "button", text: "I saved it", onclick: function () { state.fresh = ""; viewAccount(); } })
         ]));
       }
-      var bal = h("p", { text: state.balance === null || state.balance === undefined ? "Balance unknown." : "Balance: " + gnot(state.balance) });
-      page.appendChild(h("section", { class: "panel" }, [
-        h("h2", { text: "Fund it" }),
-        bal,
-        h("p", { text: C.real ? "Every action costs a small fee, about 1 to 2 GNOT. Copy your address and send some GNOT to it from an exchange or another wallet. Start with a small amount." : "Every action costs a small fee, about 1 GNOT. Copy your address, then ask the testnet faucet for free test GNOT." }),
-        C.real ? null : h("a", { class: "btn small", href: C.faucetUrl || "https://faucet.gno.land", target: "_blank", rel: "noopener noreferrer", text: "Open the faucet" }),
-        h("button", { class: "btn small ghost", type: "button", text: "Refresh balance", onclick: async function () { await refreshBalance(); viewAccount(); } })
-      ]));
-      page.appendChild(h("section", { class: "panel" }, [
-        h("h2", { text: "Backup and removal" }),
-        h("button", { class: "btn small ghost", type: "button", text: "Show my phrase", onclick: function () {
-          var p = stored(KEY_STORE);
-          var out = this.parentNode.querySelector(".phrase");
-          if (out) { out.remove(); this.textContent = "Show my phrase"; return; }
-          this.parentNode.appendChild(h("p", { class: "phrase", text: p || "No phrase found." }));
-          this.textContent = "Hide my phrase";
-        } }),
-        h("button", { class: "btn small ghost", type: "button", text: "Remove this key from this device", onclick: function () {
-          if (confirm("This deletes the key from this browser. Without your 24 words you cannot get the account back. Continue?")) forgetKey();
-        } })
-      ]));
+      var det = h("details", { class: "acct-card acct-more" }, [
+        h("summary", { text: "Backup and removal" }),
+        h("div", { class: "acct-more-in" }, [
+          h("button", { class: "btn small ghost", type: "button", text: "Show my phrase", onclick: function () {
+            var p = stored(KEY_STORE);
+            var out = this.parentNode.querySelector(".phrase");
+            if (out) { out.remove(); this.textContent = "Show my phrase"; return; }
+            this.parentNode.appendChild(h("p", { class: "phrase", text: p || "No phrase found." }));
+            this.textContent = "Hide my phrase";
+          } }),
+          h("button", { class: "btn small ghost", type: "button", text: "Remove this key from this device", onclick: function () {
+            if (confirm("This deletes the key from this browser. Without your 24 words you cannot get the account back. Continue?")) forgetKey();
+          } })
+        ])
+      ]);
+      page.appendChild(det);
     } else {
       page.appendChild(h("p", {}, [h("button", { class: "btn small ghost", type: "button", text: "Sign out", onclick: signOut })]));
     }

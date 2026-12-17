@@ -656,3 +656,47 @@ details[open] > summary .chev::before { transform: translateY(1px) rotate(-135de
 .points-n { margin: 4px 0 8px; }
 .points-n strong { font: 800 2.4rem/1 var(--display); color: var(--ink); }
 .points-n span { color: var(--muted); font-weight: 700; }
+
+/* ---- Account page ---- */
+.acct-hero { margin-top: 18px; padding: 20px 20px 22px; border-radius: 24px; color: #fff; background:
+  radial-gradient(circle at 28px 28px, transparent 0 7px, rgba(255,255,255,0.09) 7px 8.5px, transparent 8.5px) 0 0 / 56px 56px, #243071; }
+.acct-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.acct-net { font-size: 0.82rem; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,0.14); color: #fff; }
+.acct-refresh { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; border: 0; background: rgba(255,255,255,0.14); color: #fff; cursor: pointer; }
+.acct-refresh:hover { background: rgba(255,255,255,0.24); }
+.acct-refresh.spin svg { animation: acct-spin .8s linear infinite; }
+@keyframes acct-spin { to { transform: rotate(360deg); } }
+.acct-bal { margin: 18px 0 12px; color: #fff; line-height: 1; }
+.acct-bal-n { font: 800 clamp(2.6rem, 11vw, 3.8rem)/1 var(--display); letter-spacing: -0.03em; }
+.acct-bal span { font-weight: 700; font-size: 1.1rem; color: #cfd5f3; }
+.acct-addr-pill { display: inline-flex; align-items: center; gap: 10px; border: 0; border-radius: 999px; padding: 7px 8px 7px 14px; background: rgba(255,255,255,0.12); color: #e6e9fa; font: 600 0.9rem/1 var(--body); cursor: pointer; }
+.acct-addr-pill span { background: #f2b632; color: #1b2250; border-radius: 999px; padding: 5px 10px; font-weight: 800; font-size: 0.78rem; }
+.acct-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 22px; }
+.acct-act { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 6px; border: 0; border-radius: 18px; background: rgba(255,255,255,0.10); color: #fff; font: 700 0.92rem/1 var(--body); cursor: pointer; transition: background .2s, transform .2s; }
+.acct-act:hover { background: rgba(255,255,255,0.18); }
+.acct-act:active { transform: scale(.97); }
+.acct-act[aria-expanded="true"] { background: #f2b632; color: #1b2250; }
+.acct-ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: rgba(255,255,255,0.14); }
+.acct-act[aria-expanded="true"] .acct-ico { background: rgba(27,34,80,0.12); }
+.acct-sheet:empty { display: none; }
+.acct-card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px; margin-top: 16px; }
+.acct-sheet .acct-card { animation: acct-in .25s ease-out; }
+@keyframes acct-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.acct-card h2 { font-size: 1.2rem; margin-bottom: 8px; }
+.acct-addr { word-break: break-all; background: var(--sunk); border-radius: 12px; padding: 12px 14px; margin: 14px 0; font-weight: 600; }
+.acct-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.acct-amt { position: relative; }
+.acct-amt input { padding-right: 70px; }
+.acct-max { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: 0; border-radius: 999px; padding: 7px 12px; background: var(--sunk); color: var(--ink); font-weight: 800; font-size: 0.8rem; cursor: pointer; }
+.acct-check { display: flex; align-items: center; gap: 10px; margin: 4px 0 16px; font-weight: 600; }
+.acct-check input { width: 20px; height: 20px; }
+.acct-pts { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.acct-pts .points-n { margin: 0; }
+.acct-badge { font-size: 0.82rem; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: var(--sunk); color: var(--muted); }
+.acct-badge.on { background: var(--ok-soft); color: var(--ok); }
+.acct-more summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; }
+.acct-more summary::after { content: "+"; font-size: 1.3rem; line-height: 1; color: var(--muted); }
+.acct-more[open] summary::after { content: "–"; }
+.acct-more-in { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.acct-more-in .phrase { width: 100%; }
+@media (prefers-reduced-motion: reduce) { .acct-sheet .acct-card, .acct-refresh.spin svg { animation: none; } .acct-act { transition: none; } }
