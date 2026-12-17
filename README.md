@@ -13,7 +13,7 @@ Blupool is the website. Vouch Pool is the name of the realm (the smart contract)
 | Website | https://blupool.vercel.app |
 | Realm, Onyx testnet (chain ID `onyx-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8` |
 | Realm, Gno.land mainnet (chain ID `gnoland-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8` ([view on gnoweb](https://gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8)) |
-| Demo video | https://youtu.be/JRFHIKW89rQ?si=_RXXotPCGRDBt3is |
+| Demo video | https://youtu.be/JRFHIKW89rQ?si=rIJVKksgSUFBmHEK |
 | Source | https://github.com/MarkGeraldo34/blupool |
 
 ## How it works
@@ -217,11 +217,11 @@ Tested:
 - `vouchpool6`, `vouchpool7` and `vouchpool8` are deployed on the testnet and return their page when queried. `vouchpool8` is also deployed on mainnet and returns its page there.
 - On the live `vouchpool8` realm, with the website and the Telegram bot: a voucher verified through the bot, a need was posted with the author's name, contact and goal, and a vouch, a deposit capped at the goal, a release with the 98% / 2% split and the exact-remainder rule for the second donor all worked.
 
-- On Gno.land mainnet (`gnoland-1`), using the website's Mainnet switch with small amounts of real GNOT: a voucher was verified through the Telegram bot, a need was posted with the author's name, contact, a 2 GNOT goal and a proof fingerprint, a 1 GNOT deposit was made, one vouch was added, and the deposit was released. You can read the result with `Render("post/0")` (see the Deployments section): it shows "Goal 2 GNOT, released 1 GNOT, still needed 1 GNOT, released deposits 1 of 2".
+- On Gno.land mainnet (`gnoland-1`), using the website's Mainnet switch with small amounts of real GNOT, the whole flow ran to the end: a voucher was verified through the Telegram bot, a need was posted with the author's name, contact, a 2 GNOT goal and a proof fingerprint, a 1 GNOT deposit was made and released at 1 vouch, then a second 1 GNOT deposit (the exact remainder) was made and released at 2 vouches. The post is fully funded. `Render("post/0")` shows "Goal 2000000ugnot, released 2000000ugnot, still needed 0ugnot, vouches 2, released deposits 2 of 2".
 
 Not yet confirmed end to end:
 
-- On mainnet: the second donor's exact-remainder deposit (1 GNOT), and the 98% / 2% split of the released deposit. The split is covered by the unit tests and was confirmed on the testnet.
+- On mainnet: the 98% / 2% split of the released deposits is not shown by `Render`. It is covered by the unit tests and was confirmed on the testnet.
 - Reports and appeals on the live testnet (they are covered by the realm's unit tests and by browser tests against sample data).
 - The 4-year age check uses an estimated Telegram ID cutoff that is set in an environment variable. It is an approximation, not an official figure.
 
