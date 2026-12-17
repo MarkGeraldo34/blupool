@@ -13,7 +13,7 @@ Blupool is the website. Vouch Pool is the name of the realm (the smart contract)
 | Website | https://blupool.vercel.app |
 | Realm, Onyx testnet (chain ID `onyx-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8` |
 | Realm, Gno.land mainnet (chain ID `gnoland-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8` ([view on gnoweb](https://gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8)) |
-| Demo video | https://www.youtube.com/watch?v=JRFHIKW89rQ |
+| Demo video | https://youtu.be/JRFHIKW89rQ?si=tILd1bevK0S6csZl |
 | Source | https://github.com/MarkGeraldo34/blupool |
 
 ## How it works
@@ -30,9 +30,13 @@ Blupool keeps **2% of every deposit that is released** to cover running the app.
 
 The fee goes to a treasury address set in the realm. It starts as the deployer's address, and only the treasury address can change it (`SetTreasury`). The realm exposes `Treasury()` and `FeesPaid()`, and the `Released` event includes the fee, so anyone can check where the fees went. The fee is in the current realm (`vouchpool8`) and in `vouchpool6`; the earliest v2 realm (`vouchpool2`) has no fee.
 
-### Points: a future use case
+### Points and BluPerks
 
-Donors earn one point per whole GNOT released. Points are recorded in the realm and shown in the app, and they carry no value yet. **A future use for the points will be built**, for example recognition for generous donors or perks inside Blupool. The points are tracked now so donors who give early are counted when that use arrives.
+Donors earn one point per whole GNOT released. Points are recorded in the realm and shown in the app. They carry no value yet.
+
+**BluPerks** is the planned rewards programme for point holders. It is meant to give people who support Blupool early a way to earn tokens from opportunities across the Gno.land ecosystem, such as partner campaigns, community rewards and ecosystem airdrops. The more points a holder has, the better their access to those opportunities.
+
+**Status: planned, not built.** Nothing in the realm or the website pays tokens or reads points for rewards yet, and no partner programme has been agreed. What exists today is the points record that BluPerks will build on, so donors who give early are counted when it launches. The fairness fixes below come first, so that points cannot be farmed before they are worth something.
 
 ### Points and fairness
 
