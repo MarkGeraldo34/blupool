@@ -743,5 +743,5 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
 .goal, .funded, .vp-card, .acct-card, .panel { margin-bottom: 10px; }
 .goal + .funded, .goal + details { margin-top: 12px; }
 
-.av-canvas { display: block; flex: none; border-radius: 50%; background: #000; box-shadow: 0 2px 0 rgba(8, 8, 15, 0.3), 0 6px 12px -4px rgba(8, 8, 15, 0.45); }
+.av-canvas { display: block; flex: none; border-radius: 50%; background: #000; box-shadow: none; }
 .byline-av { display: flex; align-items: center; gap: 12px; }
