@@ -626,12 +626,132 @@
   }
 
   // A round badge with the first letters of the address, in one of five brand-friendly colours.
-  function avatar(addr) {
-    var a = String(addr || "").replace(/^g1/, "");
-    var sum = 0;
-    for (var i = 0; i < a.length; i++) sum = (sum + a.charCodeAt(i) * (i + 3)) % 997;
-    return h("span", { class: "av av" + (sum % 5), "aria-hidden": "true", text: (a.slice(0, 2) || "?").toUpperCase() });
+  // ---- Author avatar: a soft glowing orb whose colours and shape come from the author's address.
+  // The same address always gives the same picture. It sits still and moves while hovered or touched.
+  // Ported from the supplied FallbackAvatar component to plain JavaScript.
+  function avHashString(str) {
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0; i < str.length; i++) {
+      var ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507);
+    h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507);
+    h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return [h1 >>> 0, h2 >>> 0];
   }
+  function avMulberry(seed) {
+    return function () {
+      seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function avHue(hash) {
+    var bytes = [];
+    for (var i = 0; i < 4; i++) { bytes.push((hash[0] >> (i * 8)) & 0xff); bytes.push((hash[1] >> (i * 8)) & 0xff); }
+    return bytes.reduce(function (a, b) { return a + b; }, 0) % 360;
+  }
+  function avOklch(L, C, H) {
+    var hr = (H * Math.PI) / 180, a = C * Math.cos(hr), b = C * Math.sin(hr);
+    var l_ = L + 0.3963377774 * a + 0.2158037573 * b, m_ = L - 0.1055613458 * a - 0.0638541728 * b, s_ = L - 0.0894841775 * a - 1.291485548 * b;
+    var l = l_ * l_ * l_, m = m_ * m_ * m_, s = s_ * s_ * s_;
+    var R = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+    var G = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+    var B = -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s;
+    function gamma(v) { return v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; }
+    function to8(v) { return Math.round(Math.max(0, Math.min(1, gamma(v))) * 255); }
+    return [to8(R), to8(G), to8(B)];
+  }
+  function avUniforms(name) {
+    var hash = avHashString(name), rng = avMulberry(hash[0]), hue = avHue(hash);
+    var c1 = avOklch(0.8, 0.18, hue), c2 = avOklch(0.45, 0.18, hue), p = [];
+    for (var i = 0; i < 8; i++) p.push(rng());
+    return { S: hash[0] / 4294967296, H: hue / 360, P: p.slice(0, 4), Q: p.slice(4, 8),
+      C1: c1.map(function (v) { return v / 255; }), C2: c2.map(function (v) { return v / 255; }), rgb1: c1, rgb2: c2 };
+  }
+  var AV_VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}";
+  var AV_FRAG = "precision mediump float;uniform vec2 R;uniform float S,H;uniform vec4 P,Q;uniform vec3 C1,C2;uniform float T;#define UV (gl_FragCoord.xy/R)\n" +
+    "void main(){vec2 uv=UV;vec2 b1=vec2(P.x,P.y);vec2 b2=vec2(P.z,P.w);vec2 b3=vec2(Q.x,Q.y);" +
+    "vec2 c1=b1+vec2(sin(T*.7+b1.x*6.)*.08,cos(T*.9+b1.y*6.)*.08);vec2 c2=b2+vec2(sin(T*.6+2.1)*.1,cos(T*.8+1.3)*.07);vec2 c3=b3+vec2(sin(T*.5+4.2)*.07,cos(T*1.1+3.7)*.09);" +
+    "float breath=1.+sin(T*1.3)*.06;float d1=(1.-length(uv-c1)*1.5)*breath;float d2=(1.-length(uv-c2)*1.5)*(1.+sin(T*1.7+1.)*.05);float d3=(1.-length(uv-c3)*1.5)*(1.+sin(T*1.1+2.)*.05);" +
+    "vec3 col=vec3(0);col=1.-(1.-col)*(1.-C1*max(d1,0.));col=1.-(1.-col)*(1.-C2*max(d2,0.));vec3 c3col=mix(C1,C2,.5+sin(T*.4)*.15);col=1.-(1.-col)*(1.-c3col*max(d3,0.));col=clamp(col,0.,1.);gl_FragColor=vec4(col,1);}";
+  var avGL = null, avGLCanvas = null, avProg = null, avBuf = null, avGLFailed = false;
+  function avEnsureGL() {
+    if (avGL || avGLFailed) return;
+    try {
+      avGLCanvas = document.createElement("canvas"); avGLCanvas.width = 64; avGLCanvas.height = 64;
+      var gl = avGLCanvas.getContext("webgl", { antialias: false, depth: false, preserveDrawingBuffer: true });
+      if (!gl) { avGLFailed = true; return; }
+      var vs = gl.createShader(gl.VERTEX_SHADER); gl.shaderSource(vs, AV_VERT); gl.compileShader(vs);
+      var fs = gl.createShader(gl.FRAGMENT_SHADER); gl.shaderSource(fs, AV_FRAG); gl.compileShader(fs);
+      var prog = gl.createProgram(); gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { avGLFailed = true; return; }
+      avBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, avBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+      avProg = prog; avGL = gl;
+    } catch (e) { avGLFailed = true; }
+  }
+  function avRender(target, u, time) {
+    var w = target.width, hgt = target.height, ctx = target.getContext("2d");
+    if (!ctx) return;
+    avEnsureGL();
+    if (!avGL) { // no WebGL: two soft blobs in the same colours
+      ctx.clearRect(0, 0, w, hgt); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, hgt);
+      [[u.rgb1, u.P[0], u.P[1]], [u.rgb2, u.P[2], u.P[3]]].forEach(function (b) {
+        var cx = (b[1] + Math.sin(time * 0.7) * 0.08) * w, cy = (1 - b[2] + Math.cos(time * 0.9) * 0.08) * hgt;
+        var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, w * 0.7);
+        g.addColorStop(0, "rgba(" + b[0].join(",") + ",0.95)"); g.addColorStop(1, "rgba(" + b[0].join(",") + ",0)");
+        ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = g; ctx.fillRect(0, 0, w, hgt);
+      });
+      ctx.globalCompositeOperation = "source-over";
+      return;
+    }
+    if (avGLCanvas.width !== w || avGLCanvas.height !== hgt) { avGLCanvas.width = w; avGLCanvas.height = hgt; }
+    var gl = avGL;
+    gl.viewport(0, 0, w, hgt); gl.useProgram(avProg); gl.bindBuffer(gl.ARRAY_BUFFER, avBuf);
+    var pos = gl.getAttribLocation(avProg, "a"); gl.enableVertexAttribArray(pos); gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
+    function U(n) { return gl.getUniformLocation(avProg, n); }
+    gl.uniform2f(U("R"), w, hgt); gl.uniform1f(U("S"), u.S); gl.uniform1f(U("H"), u.H);
+    gl.uniform4fv(U("P"), u.P); gl.uniform4fv(U("Q"), u.Q); gl.uniform3fv(U("C1"), u.C1); gl.uniform3fv(U("C2"), u.C2); gl.uniform1f(U("T"), time);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    ctx.clearRect(0, 0, w, hgt); ctx.drawImage(avGLCanvas, 0, 0);
+  }
+
+  function avatar(addr, size) {
+    size = size || 44;
+    var seed = String(addr || "?");
+    var dpr = window.devicePixelRatio || 1;
+    var canvas = document.createElement("canvas");
+    canvas.width = Math.round(size * dpr); canvas.height = Math.round(size * dpr);
+    canvas.className = "av-canvas";
+    canvas.style.width = size + "px"; canvas.style.height = size + "px";
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "Avatar for " + short(seed));
+    if (!canvas.getContext("2d")) return h("span", { class: "av av0", "aria-hidden": "true", text: (seed.replace(/^g1/, "").slice(0, 2) || "?").toUpperCase() });
+    var u = avUniforms(seed), t = 0, raf = 0, on = false, start = null, stopTimer = 0;
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    avRender(canvas, u, 0);
+    function frame(ts) {
+      if (!on) return;
+      if (!canvas.isConnected) { on = false; return; }
+      if (start === null) start = ts - t * 1000;
+      t = (ts - start) / 1000;
+      avRender(canvas, u, t);
+      raf = requestAnimationFrame(frame);
+    }
+    function enter() { if (still || on) return; on = true; start = null; raf = requestAnimationFrame(frame); }
+    function leave() { on = false; cancelAnimationFrame(raf); avRender(canvas, u, t); }
+    canvas.addEventListener("mouseenter", enter);
+    canvas.addEventListener("mouseleave", leave);
+    // Touch screens have no hover, so a tap moves it for a moment.
+    canvas.addEventListener("touchstart", function () { enter(); clearTimeout(stopTimer); stopTimer = setTimeout(leave, 2500); }, { passive: true });
+    return canvas;
+  }
+
 
   async function viewHome(token) {
     var wrap = h("div", {}, [
@@ -994,7 +1114,7 @@
     col.appendChild(h("p", { class: "post-id" }, [h("span", { class: "chip", text: "Post #" + p.id })]));
     var prior = priorNote(p, released, live, now);
     col.appendChild(h("h1", { class: "post-title", text: p.title }));
-    col.appendChild(h("p", { class: "byline", text: "Posted by " + (p.name || short(p.author)) + ", " + ago(p.created, now) + (p.closed ? ". Closed." : "") }));
+    col.appendChild(h("p", { class: "byline byline-av" }, [avatar(p.author, 40), h("span", { text: "Posted by " + (p.name || short(p.author)) + ", " + ago(p.created, now) + (p.closed ? ". Closed." : "") })]));
     if (p.contact) {
       var cHref = /@/.test(p.contact) ? "mailto:" + p.contact : "tel:" + p.contact.replace(/[^\d+]/g, "");
       col.appendChild(h("p", { class: "contact-line" }, [
