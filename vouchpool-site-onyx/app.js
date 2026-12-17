@@ -835,7 +835,7 @@
           ]);
           ul.appendChild(h("li", {}, [
             h("a", { class: "need", href: "#/post/" + p.id, "data-state": st }, [
-              avatar(p.author),
+              avatar(p.author, 30),
               h("span", { class: "need-main" }, [
                 h("span", { class: "need-top" }, [h("span", { class: "need-id", text: "#" + p.id }), h("span", { class: "need-state", text: label })]),
                 h("span", { class: "need-title", text: p.title }),
@@ -1114,7 +1114,7 @@
     col.appendChild(h("p", { class: "post-id" }, [h("span", { class: "chip", text: "Post #" + p.id })]));
     var prior = priorNote(p, released, live, now);
     col.appendChild(h("h1", { class: "post-title", text: p.title }));
-    col.appendChild(h("p", { class: "byline byline-av" }, [avatar(p.author, 40), h("span", { text: "Posted by " + (p.name || short(p.author)) + ", " + ago(p.created, now) + (p.closed ? ". Closed." : "") })]));
+    col.appendChild(h("p", { class: "byline byline-av" }, [avatar(p.author, 30), h("span", { text: "Posted by " + (p.name || short(p.author)) + ", " + ago(p.created, now) + (p.closed ? ". Closed." : "") })]));
     if (p.contact) {
       var cHref = /@/.test(p.contact) ? "mailto:" + p.contact : "tel:" + p.contact.replace(/[^\d+]/g, "");
       col.appendChild(h("p", { class: "contact-line" }, [
