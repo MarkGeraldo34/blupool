@@ -649,3 +649,10 @@ details[open] > summary .chev::before { transform: translateY(1px) rotate(-135de
 }
 @media (max-width: 420px) { .top { gap: 8px 10px; } .top .brand { font-size: 1.2rem; gap: 8px; } .top .brand img { width: 32px; height: 32px; } .net-switch a { padding: 7px 9px; font-size: 0.76rem; } .top #wallet .btn { height: 36px; padding: 0 12px; } .top #wallet a.who { padding: 4px 10px; } }
 .need[data-state="funded"] .need-state, .need[data-state="open"] .need-state { background: var(--ok-soft); color: var(--ok); }
+
+.top #wallet .wallet-ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; background: #1b2250; color: #fff; text-decoration: none; border: 0; padding: 0; }
+.top #wallet .wallet-ico:hover { background: #2a3680; }
+.top #wallet .wallet-ico:focus-visible { outline: 2px solid #f2b632; outline-offset: 2px; }
+.points-n { margin: 4px 0 8px; }
+.points-n strong { font: 800 2.4rem/1 var(--display); color: var(--ink); }
+.points-n span { color: var(--muted); font-weight: 700; }

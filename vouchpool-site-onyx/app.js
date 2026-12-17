@@ -264,13 +264,10 @@
       box.appendChild(h("a", { class: "btn small", href: "#/account", text: "Sign in" }));
       return;
     }
-    var bits = [];
-    if (state.me) bits.push(plural(state.me.points, "point", "points"));
-    if (state.balance !== null && state.balance !== undefined) bits.push(gnot(state.balance));
-    box.appendChild(h("a", { class: "who", href: "#/account" }, [
-      h("strong", { text: short(state.address) }),
-      h("span", { class: "muted", text: bits.join(" · ") })
-    ]));
+    var label = "Your account" + (state.me ? ": " + plural(state.me.points, "point", "points") : "");
+    var ico = h("a", { class: "wallet-ico", href: "#/account", "aria-label": label, title: label });
+    ico.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 7.5V17a2 2 0 0 0 2 2h12.5a1.5 1.5 0 0 0 1.500-1.500v-8A1.500 1.500 0 0 0 18.500 8H6.500A2.500 2.500 0 0 1 4 5.500" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.200" cy="13.500" r="1.200" fill="currentColor"/></svg>';
+    box.appendChild(ico);
   }
 
   function gnokeyCommand(func, args, sendUg) {
@@ -1302,6 +1299,15 @@
       h("button", { class: "btn small ghost", type: "button", text: "Copy address", onclick: function () { copy(state.address, "Address copied."); } })
     ]);
     page.appendChild(info);
+
+    var pts = state.me ? state.me.points : null;
+    if (pts === null && !state.meRetried) { state.meRetried = true; refreshMe().then(function () { state.meRetried = false; if (state.me && location.hash === "#/account") { drawWallet(); viewAccount(); } }); }
+    page.appendChild(h("section", { class: "panel points-panel", id: "points" }, [
+      h("h2", { text: "Your points" }),
+      h("p", { class: "points-n" }, [h("strong", { text: pts === null || pts === undefined ? "?" : String(pts) }), h("span", { text: pts === 1 ? " point" : " points" })]),
+      h("p", { class: "muted", text: pts === null || pts === undefined ? "Could not read your points from the chain. Reload to try again." : "You earn 1 point for every whole GNOT of your deposits that is released to an author." }),
+      h("p", { class: "muted", text: state.me ? (state.me.eligible ? "You are a verified voucher." : "You are not a verified voucher yet.") : "" })
+    ]));
 
     if (state.mode === "local") {
       if (state.fresh) {
