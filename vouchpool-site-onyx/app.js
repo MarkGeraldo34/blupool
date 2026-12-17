@@ -47,6 +47,11 @@
     return addr && addr.length > 14 ? addr.slice(0, 7) + "…" + addr.slice(-5) : addr || "";
   }
 
+  // A Gno address is "g1" then 38 letters and digits. Catch a full one, or a long g1… run that is nearly one.
+  function hasWalletAddress(text) {
+    return /(^|[^a-z0-9])g1[a-z0-9]{30,}/i.test(String(text || ""));
+  }
+
   function gnot(ugnot) {
     return Number((ugnot / UG).toFixed(6)).toString() + " GNOT";
   }
@@ -1233,6 +1238,8 @@
       if (!t) return { error: "Add a headline." };
       if (!b) return { error: "Describe what you need." };
       if (!pr) return { error: "Add proof. Posts without it are not accepted." };
+      var badField = [[title, "headline"], [body, "story"], [nameIn, "name"], [contactIn, "contact"]].filter(function (f) { return f[0].isConnected && hasWalletAddress(f[0].value); })[0];
+      if (badField) return { error: "Remove the wallet address from the " + badField[1] + ". Wallet addresses are not allowed in a post." };
       var extra = [];
       if (DETAILS) {
         var nm = nameIn.value.trim(), ct = contactIn.value.trim(), gl = Number(goalIn.value), gu = Math.round(gl * UG);
@@ -1264,6 +1271,22 @@
       V3 ? "At the vouch count the money is paid to you, less Blupool's 2%." : "At the vouch count the money is paid to you."
     ];
     if (DETAILS) next.splice(1, 0, "Donors can give up to your goal. A smaller first deposit leaves the rest for the second donor.");
+
+    // Flag a Gno wallet address typed into a text box as soon as it appears.
+    Promise.resolve().then(function () {
+      [title, body, nameIn, contactIn].forEach(function (el) {
+        if (!el.parentNode) return;
+        var warn = h("p", { class: "form-note bad addr-warn", role: "alert", hidden: "", text: "This looks like a wallet address. Remove it. Wallet addresses are not allowed in a post." });
+        el.parentNode.insertBefore(warn, el.nextSibling);
+        function check() {
+          var bad = hasWalletAddress(el.value);
+          if (bad) { warn.removeAttribute("hidden"); el.setAttribute("aria-invalid", "true"); } else { warn.setAttribute("hidden", ""); el.removeAttribute("aria-invalid"); }
+        }
+        el.addEventListener("input", check);
+        el.addEventListener("paste", function () { setTimeout(check, 0); });
+        check();
+      });
+    });
 
     app.appendChild(h("div", { class: "vp-page" }, [
       h("header", { class: "vp-head" }, [h("div", { class: "vp-head-in" }, [

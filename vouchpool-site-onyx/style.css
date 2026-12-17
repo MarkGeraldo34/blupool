@@ -710,3 +710,7 @@ details[open] > summary .chev::before { transform: translateY(1px) rotate(-135de
 .acct-link { border: 0; background: none; padding: 0; margin-top: 12px; color: var(--muted); font: 600 0.88rem/1.4 var(--body); text-align: left; text-decoration: underline; cursor: pointer; }
 .acct-lock input, .acct-protect input { margin-bottom: 10px; }
 .acct-protect, .acct-lock { border-color: #e3a81c; }
+
+.addr-warn[hidden] { display: none; }
+.addr-warn { margin: 8px 0 0; min-height: 0; }
+input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--danger); }
