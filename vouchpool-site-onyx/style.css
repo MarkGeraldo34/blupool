@@ -618,3 +618,15 @@ details[open] > summary .chev::before { transform: translateY(1px) rotate(-135de
 }
 .post-body::first-letter { font-size: 1.6em; font-weight: 700; color: #b87f00; }
 @media (max-width: 520px) { .post-body { font-size: 1.1rem; padding-left: 16px; } }
+
+/* Filter icon with a dropdown of categories */
+.finder { display: flex; align-items: center; gap: 10px; }
+.finder .search { flex: 1; min-width: 0; }
+.filter-wrap { position: relative; flex: none; }
+.filter-btn { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.filter-btn:hover { border-color: var(--muted); }
+.filter-btn[aria-expanded="true"], .filter-btn.on { background: var(--ochre); border-color: var(--ochre); color: var(--ochre-ink); }
+.filter-dot { display: none; }
+.filter-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 10px; min-width: 230px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.14); }
+.filter-menu[hidden] { display: none; }
+.filter-menu .filter { justify-content: space-between; width: 100%; border-radius: 12px; text-align: left; }

@@ -628,7 +628,13 @@
         ["fund", "Open for deposits"],
         ["closed", "Closed"]
       ];
-      var chipRow = h("div", { class: "chips", role: "group", "aria-label": "Filter needs" });
+      var chipRow = h("div", { class: "chips filter-menu", role: "group", "aria-label": "Filter needs", hidden: "" });
+      var filterBtn = h("button", { class: "filter-btn", type: "button", "aria-label": "Filter needs", "aria-expanded": "false", "aria-haspopup": "true" });
+      filterBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" focusable="false" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><i class="filter-dot"></i>';
+      function setMenu(open) { if (open) chipRow.removeAttribute("hidden"); else chipRow.setAttribute("hidden", ""); filterBtn.setAttribute("aria-expanded", open ? "true" : "false"); }
+      filterBtn.addEventListener("click", function (e) { e.stopPropagation(); setMenu(chipRow.hasAttribute("hidden")); });
+      document.addEventListener("click", function (e) { if (!chipRow.hasAttribute("hidden") && !chipRow.contains(e.target)) setMenu(false); });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") setMenu(false); });
       function matches(p) {
         if (filter === "vouch" && !(!p.closed && p.live > 0)) return false;
         if (filter === "fund" && !(p.canFund !== false && !p.closed)) return false;
@@ -675,16 +681,17 @@
       }
       function drawChips() {
         chipRow.textContent = "";
+        filterBtn.classList.toggle("on", filter !== "all");
         chips.forEach(function (c) {
           chipRow.appendChild(h("button", { class: "filter", type: "button", "aria-pressed": filter === c[0] ? "true" : "false",
-            onclick: function () { filter = c[0]; drawChips(); drawList(); } }, [c[1], h("span", { class: "filter-n", text: String(countFor(c[0])) })]));
+            onclick: function () { filter = c[0]; drawChips(); drawList(); setMenu(false); } }, [c[1], h("span", { class: "filter-n", text: String(countFor(c[0])) })]));
         });
       }
       search.addEventListener("input", function () { query = search.value.trim(); drawList(); });
       drawChips();
       var mag = h("span", { class: "search-ico", "aria-hidden": "true" });
       mag.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" focusable="false"><circle cx="10.500" cy="10.500" r="6.500" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="M15.500 15.500L21 21" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></svg>';
-      slot.appendChild(h("div", { class: "finder" }, [h("label", { class: "search", for: "q" }, [mag, search]), chipRow]));
+      slot.appendChild(h("div", { class: "finder" }, [h("label", { class: "search", for: "q" }, [mag, search]), h("div", { class: "filter-wrap" }, [filterBtn, chipRow])]));
       slot.appendChild(list);
       drawList();
     } catch (e) {
