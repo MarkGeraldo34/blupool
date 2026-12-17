@@ -540,7 +540,7 @@ details[open] > summary .chev::before { transform: translateY(1px) rotate(-135de
 .need[data-state="waiting"] .need-state { background: #dfe3f7; color: var(--indigo); }
 .need[data-state="funded"] .need-state { background: var(--ok-soft); color: var(--ok); }
 .need[data-state="frozen"] .need-state { background: #fde7d3; color: #8a3b00; }
-.need[data-state="closed"] .need-state { background: var(--sunk); color: var(--muted); }
+.need[data-state="closed"] .need-state { background: rgba(217, 60, 50, 0.13); color: var(--danger); }
 .need-title { font: 800 1.1rem/1.25 var(--display); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .need-meta { display: block; grid-column: auto; font-size: 0.85rem; color: var(--muted); }
 .need-count { grid-column: 3; grid-row: 1; width: 58px; padding: 7px 0 6px; }
