@@ -18,7 +18,7 @@
   function switchNet(n) { location.href = location.pathname + "?net=" + n + location.hash; }
   var UG = 1000000; // ugnot per GNOT
   var app = document.getElementById("app");
-  var state = { address: "", me: null, mode: "", balance: null, fresh: "" };
+  var state = { address: "", me: null, mode: "", balance: null, fresh: "", locked: false };
   var renderToken = 0;
 
   // ---------------------------------------------------------------- helpers
@@ -136,6 +136,8 @@
 
   var KEY_STORE = "vp_phrase";
   var MODE_STORE = "vp_mode";
+  var ENC_STORE = "vp_enc";   // the phrase, encrypted with the owner's password
+  var ADDR_STORE = "vp_addr"; // the address, so the account can be shown while locked
   var lib = null;       // the Gno client bundle, loaded only when needed
   var localWallet = null;
 
@@ -176,9 +178,9 @@
     await loadLib();
     var phrase = lib.newMnemonic();
     var w = await openLocal(phrase);
-    store(KEY_STORE, phrase);
+    store(KEY_STORE, phrase); store(ENC_STORE, null); store(ADDR_STORE, null);
     store(MODE_STORE, "local");
-    state.mode = "local";
+    state.mode = "local"; state.locked = false;
     state.address = await w.getAddress();
     state.fresh = phrase; // shown once on the account page
     refreshMe().then(drawWallet);
@@ -189,9 +191,9 @@
     await loadLib();
     if (!lib.validMnemonic(phrase)) throw new Error("That is not a valid 24-word phrase. Check the spelling and the word order.");
     var w = await openLocal(phrase);
-    store(KEY_STORE, phrase);
+    store(KEY_STORE, phrase); store(ENC_STORE, null); store(ADDR_STORE, null);
     store(MODE_STORE, "local");
-    state.mode = "local";
+    state.mode = "local"; state.locked = false;
     state.address = await w.getAddress();
     refreshMe().then(drawWallet);
   }
@@ -225,8 +227,52 @@
     route();
   }
 
+  // Password protection. The phrase is encrypted in this browser with a key made from the owner's
+  // password (PBKDF2 + AES-GCM). Without the password the stored data cannot be turned back into the phrase.
+  function b64(buf) { var a = new Uint8Array(buf), t = ""; for (var i = 0; i < a.length; i++) t += String.fromCharCode(a[i]); return btoa(t); }
+  function unb64(t) { var r = atob(t), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
+  async function pwKey(pw, salt) {
+    var base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: 200000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+  function isProtected() { return !!stored(ENC_STORE); }
+  async function encryptPhrase(phrase, pw) {
+    var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    var c = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, await pwKey(pw, salt), new TextEncoder().encode(phrase));
+    return JSON.stringify({ s: b64(salt), i: b64(iv), c: b64(c) });
+  }
+  async function decryptPhrase(pw) {
+    var o = JSON.parse(stored(ENC_STORE));
+    var p = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(o.i) }, await pwKey(pw, unb64(o.s)), unb64(o.c));
+    return new TextDecoder().decode(p);
+  }
+  // Turn the plain stored phrase into an encrypted one. The plain copy is deleted.
+  async function protectWith(pw) {
+    var phrase = stored(KEY_STORE);
+    if (!phrase) throw new Error("No key to protect.");
+    store(ENC_STORE, await encryptPhrase(phrase, pw));
+    store(ADDR_STORE, state.address);
+    store(KEY_STORE, null);
+    state.locked = false;
+  }
+  // Check the password and, if it is right, load the key for this visit only.
+  async function unlockWith(pw) {
+    var phrase;
+    try { phrase = await decryptPhrase(pw); } catch (e) { throw new Error("Wrong password."); }
+    var w = await openLocal(phrase);
+    state.mode = "local"; state.address = await w.getAddress(); state.locked = false;
+    unlockedPhrase = phrase;
+    return w;
+  }
+  var unlockedPhrase = "";
+  var viewAccountKeep = false;
+  function lockNow() { localWallet = null; unlockedPhrase = ""; providerReady = false; state.locked = true; state.balance = null; }
+
   function forgetKey() {
     store(KEY_STORE, null);
+    store(ENC_STORE, null);
+    store(ADDR_STORE, null);
+    state.locked = false; unlockedPhrase = "";
     signOut();
   }
 
@@ -234,6 +280,12 @@
   async function resume() {
     var mode = stored(MODE_STORE);
     var phrase = stored(KEY_STORE);
+    if (mode === "local" && !phrase && isProtected() && stored(ADDR_STORE)) {
+      // Protected account: show it, but it cannot sign until the password is typed.
+      state.mode = "local"; state.address = stored(ADDR_STORE); state.locked = true;
+      refreshMe().then(drawWallet);
+      return;
+    }
     if (mode === "local" && phrase) {
       try {
         var w = await openLocal(phrase);
@@ -264,7 +316,7 @@
       box.appendChild(h("a", { class: "btn small", href: "#/account", text: "Sign in" }));
       return;
     }
-    var label = "Your account" + (state.me ? ": " + plural(state.me.points, "point", "points") : "");
+    var label = "Your account" + (state.locked ? " (locked)" : "") + (state.me ? ": " + plural(state.me.points, "point", "points") : "");
     var ico = h("a", { class: "wallet-ico", href: "#/account", "aria-label": label, title: label });
     ico.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 7.5V17a2 2 0 0 0 2 2h12.5a1.5 1.5 0 0 0 1.500-1.500v-8A1.500 1.500 0 0 0 18.500 8H6.500A2.500 2.500 0 0 1 4 5.500" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.200" cy="13.500" r="1.200" fill="currentColor"/></svg>';
     box.appendChild(ico);
@@ -282,6 +334,7 @@
   async function callRealm(func, args, sendUg) {
     if (!state.address) throw new Error("Sign in first.");
     if (state.mode === "local") {
+      if (state.locked) throw new Error("Your account is locked. Open the Account page and type your password.");
       if (!localWallet) throw new Error("Your key is not loaded. Open the Account page.");
       await ensureProvider();
       var funds = sendUg ? new Map([["ugnot", Number(sendUg)]]) : undefined;
@@ -1309,13 +1362,62 @@
     var balNum = h("strong", { class: "acct-bal-n" });
     function paintBalance() {
       var b = state.balance;
-      balNum.textContent = state.mode !== "local" ? "Adena" : (b === null || b === undefined) ? "…" : String(Number((b / UG).toFixed(6)));
+      balNum.textContent = state.mode !== "local" ? "Adena" : state.locked ? "Locked" : (b === null || b === undefined) ? "…" : String(Number((b / UG).toFixed(6)));
     }
     paintBalance();
     var refreshBtn = h("button", { class: "acct-refresh", type: "button", "aria-label": "Refresh balance", title: "Refresh balance" });
     refreshBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.400-5.700M20 4v5h-5"/></svg>';
     refreshBtn.addEventListener("click", async function () { refreshBtn.classList.add("spin"); await refreshBalance(); paintBalance(); refreshBtn.classList.remove("spin"); });
-    if (state.mode === "local" && (state.balance === null || state.balance === undefined)) { refreshBalance().then(paintBalance); }
+    if (state.mode === "local" && !state.locked && (state.balance === null || state.balance === undefined)) { refreshBalance().then(paintBalance); }
+
+    function pwFields(first) {
+      var pw = h("input", { type: "password", autocomplete: first ? "new-password" : "current-password", placeholder: first ? "Choose a password (8+ characters)" : "Your password", "aria-label": "Password" });
+      var pw2 = first ? h("input", { type: "password", autocomplete: "new-password", placeholder: "Type it again", "aria-label": "Repeat password" }) : null;
+      var note = h("p", { class: "form-note", "aria-live": "polite" });
+      function problem() {
+        if (first && pw.value.length < 8) return "Use at least 8 characters.";
+        if (first && pw.value !== pw2.value) return "The two passwords do not match.";
+        if (!first && !pw.value) return "Type your password.";
+        return "";
+      }
+      return { pw: pw, pw2: pw2, note: note, problem: problem };
+    }
+    function unlockCard() {
+      var f = pwFields(false);
+      var go = h("button", { class: "btn", type: "button", text: "Unlock" });
+      async function run() {
+        var p = f.problem(); if (p) { f.note.className = "form-note bad"; f.note.textContent = p; return; }
+        go.disabled = true; f.note.className = "form-note"; f.note.textContent = "Unlocking…";
+        try { await unlockWith(f.pw.value); drawWallet(); refreshMe().then(drawWallet); await refreshBalance(); viewAccount(); }
+        catch (e) { f.note.className = "form-note bad"; f.note.textContent = (e && e.message) || "Could not unlock."; go.disabled = false; }
+      }
+      go.addEventListener("click", run);
+      f.pw.addEventListener("keydown", function (e) { if (e.key === "Enter") run(); });
+      return h("section", { class: "acct-card acct-lock" }, [
+        h("h2", { text: "Unlock your account" }),
+        h("p", { class: "muted", text: "Your key is locked with your password. Type it to send, give or vouch. You can still look around and deposit while it is locked." }),
+        f.pw, go, f.note,
+        h("button", { class: "acct-link", type: "button", text: "Forgot the password? Remove the key and restore it with your 24 words.", onclick: function () {
+          if (confirm("This deletes the locked key from this browser. You can then restore the account with your 24 words. Without them the account is lost. Continue?")) forgetKey();
+        } })
+      ]);
+    }
+    function protectCard() {
+      var f = pwFields(true);
+      var go = h("button", { class: "btn", type: "button", text: "Protect with password" });
+      async function run() {
+        var p = f.problem(); if (p) { f.note.className = "form-note bad"; f.note.textContent = p; return; }
+        go.disabled = true; f.note.className = "form-note"; f.note.textContent = "Locking your key…";
+        try { await protectWith(f.pw.value); await unlockWith(f.pw.value); toast("Your key is now protected."); viewAccount(); }
+        catch (e) { f.note.className = "form-note bad"; f.note.textContent = (e && e.message) || "Could not protect the key."; go.disabled = false; }
+      }
+      go.addEventListener("click", run);
+      return h("section", { class: "acct-card acct-protect" }, [
+        h("h2", { text: "Protect your key with a password" }),
+        h("p", { class: "muted", text: "Right now anyone who opens this browser can use your account. Choose a password and the key is stored encrypted. You will type it once each time you open the site. It cannot be reset: if you forget it, restore the account with your 24 words." }),
+        f.pw, f.pw2, go, f.note
+      ]);
+    }
 
     var sheet = h("div", { class: "acct-sheet", "aria-live": "polite" });
     var tabs = {}, openTab = "";
@@ -1324,6 +1426,7 @@
       Object.keys(tabs).forEach(function (k) { tabs[k].setAttribute("aria-expanded", k === openTab ? "true" : "false"); });
       sheet.textContent = "";
       if (!openTab) return;
+      if (state.locked && openTab !== "deposit") { sheet.appendChild(h("section", { class: "acct-card" }, [h("p", { class: "muted", text: "Unlock your account first. Type your password in the card below." })])); return; }
       sheet.appendChild({ deposit: depositPanel, send: function () { return sendPanel(false); }, withdraw: function () { return sendPanel(true); } }[openTab]());
     }
     function actionBtn(name, label) {
@@ -1368,7 +1471,7 @@
         go.disabled = true; note.textContent = "Sending to the chain…";
         try {
           if (state.mode === "local") {
-            if (!localWallet) throw new Error("Your key is not loaded. Reload the page.");
+            if (!localWallet) throw new Error(state.locked ? "Your account is locked. Unlock it first." : "Your key is not loaded. Reload the page.");
             await ensureProvider();
             var res = await localWallet.transferFunds(addr, new Map([["ugnot", ug]]), lib.TransactionEndpoint.BROADCAST_TX_COMMIT,
               { gas_wanted: BigInt(SEND_GAS), gas_fee: SEND_FEE_UG + "ugnot" });
@@ -1409,11 +1512,12 @@
         h("span", { class: "acct-net", text: C.real ? "Mainnet · real GNOT" : "Testnet · free test GNOT" }),
         refreshBtn
       ]),
-      h("p", { class: "acct-bal" }, [balNum, state.mode === "local" ? h("span", { text: " GNOT" }) : null]),
+      h("p", { class: "acct-bal" }, [balNum, state.mode === "local" && !state.locked ? h("span", { text: " GNOT" }) : null]),
       h("button", { class: "acct-addr-pill", type: "button", title: "Copy address", onclick: function () { copy(state.address, "Address copied."); } }, [state.address.slice(0, 9) + "…" + state.address.slice(-6), h("span", { text: "Copy" })]),
       h("div", { class: "acct-acts" }, [actionBtn("deposit", "Deposit"), actionBtn("send", "Send"), actionBtn("withdraw", "Withdraw")])
     ]));
     page.appendChild(sheet);
+    if (state.locked) page.appendChild(unlockCard());
 
     // ---- points
     var pts = state.me ? state.me.points : null;
@@ -1426,6 +1530,8 @@
       h("p", { class: "muted", text: pts === null || pts === undefined ? "Could not read your points from the chain. Reload to try again." : "You earn 1 point for every whole GNOT of your deposits that is released to an author." })
     ]));
 
+    if (state.mode === "local" && !state.locked && !isProtected()) page.appendChild(protectCard());
+
     if (state.mode === "local") {
       if (state.fresh) {
         page.appendChild(h("section", { class: "acct-card" }, [
@@ -1436,17 +1542,48 @@
           h("button", { class: "btn small ghost", type: "button", text: "I saved it", onclick: function () { state.fresh = ""; viewAccount(); } })
         ]));
       }
+      function phraseBox() {
+        var box = h("div", { class: "acct-phrase" });
+        var timer = null;
+        function lock() { clearTimeout(timer); box.textContent = ""; box.appendChild(h("button", { class: "btn small ghost", type: "button", text: "Show my phrase", onclick: ask })); }
+        function ask() {
+          var first = !isProtected();
+          var f = pwFields(first);
+          var ok = h("button", { class: "btn small", type: "button", text: first ? "Protect and show" : "Show phrase" });
+          async function go() {
+            var p = f.problem(); if (p) { f.note.className = "form-note bad"; f.note.textContent = p; return; }
+            ok.disabled = true; f.note.className = "form-note"; f.note.textContent = "Checking…";
+            try {
+              var phrase;
+              if (first) { phrase = stored(KEY_STORE); await protectWith(f.pw.value); unlockedPhrase = phrase; viewAccountKeep = true; }
+              else { try { phrase = await decryptPhrase(f.pw.value); } catch (e) { throw new Error("Wrong password."); } }
+              reveal(phrase);
+            } catch (e) { f.note.className = "form-note bad"; f.note.textContent = (e && e.message) || "Could not check the password."; ok.disabled = false; }
+          }
+          ok.addEventListener("click", go);
+          [f.pw, f.pw2].forEach(function (el) { if (el) el.addEventListener("keydown", function (e) { if (e.key === "Enter") go(); }); });
+          box.textContent = "";
+          box.appendChild(h("div", { class: "acct-pw" }, [
+            h("p", { class: "muted", text: first ? "Choose a password. Your key will be stored encrypted and you will type the password to show the phrase or to sign in. We cannot reset it." : "Type your password to show the phrase." }),
+            f.pw, f.pw2, h("div", { class: "acct-row" }, [ok, h("button", { class: "btn small ghost", type: "button", text: "Cancel", onclick: lock })]), f.note
+          ]));
+          f.pw.focus();
+        }
+        function reveal(phrase) {
+          box.textContent = "";
+          box.appendChild(h("p", { class: "phrase", text: phrase || "No phrase found." }));
+          box.appendChild(h("button", { class: "btn small ghost", type: "button", text: "Hide my phrase", onclick: function () { lock(); if (viewAccountKeep) { viewAccountKeep = false; viewAccount(); } } }));
+          timer = setTimeout(function () { lock(); if (viewAccountKeep) { viewAccountKeep = false; if (location.hash === "#/account") viewAccount(); } }, 30000);
+        }
+        lock();
+        return box;
+      }
       var det = h("details", { class: "acct-card acct-more" }, [
         h("summary", { text: "Backup and removal" }),
         h("div", { class: "acct-more-in" }, [
-          h("button", { class: "btn small ghost", type: "button", text: "Show my phrase", onclick: function () {
-            var p = stored(KEY_STORE);
-            var out = this.parentNode.querySelector(".phrase");
-            if (out) { out.remove(); this.textContent = "Show my phrase"; return; }
-            this.parentNode.appendChild(h("p", { class: "phrase", text: p || "No phrase found." }));
-            this.textContent = "Hide my phrase";
-          } }),
-          h("button", { class: "btn small ghost", type: "button", text: "Remove this key from this device", onclick: function () {
+          phraseBox(),
+          isProtected() && !state.locked ? h("button", { class: "btn small ghost", type: "button", text: "Lock now", onclick: function () { lockNow(); drawWallet(); viewAccount(); } }) : null,
+          h("button", { class: "btn small ghost acct-remove", type: "button", text: "Remove this key from this device", onclick: function () {
             if (confirm("This deletes the key from this browser. Without your 24 words you cannot get the account back. Continue?")) forgetKey();
           } })
         ])
