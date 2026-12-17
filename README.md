@@ -13,7 +13,7 @@ Blupool is the website. Vouch Pool is the name of the realm (the smart contract)
 | Website | https://blupool.vercel.app |
 | Realm, Onyx testnet (chain ID `onyx-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8` |
 | Realm, Gno.land mainnet (chain ID `gnoland-1`) | `gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8` ([view on gnoweb](https://gno.land/r/g1ej2qfqhd60r0m89ra6halql9h4jyhxvd7yh2qk/vouchpool8)) |
-| Demo video | https://youtu.be/JRFHIKW89rQ?si=rIJVKksgSUFBmHEK |
+| Demo video | https://www.youtube.com/watch?v=JRFHIKW89rQ |
 | Source | https://github.com/MarkGeraldo34/blupool |
 
 ## How it works
@@ -194,6 +194,18 @@ The reviewer is a single trusted address, the same one that verifies vouchers, s
 
 Blupool is a hackathon project. Its demo runs on the testnet, and the mainnet realm is deployed but should not hold real funds without an audit and the protections above.
 
+### Your account page
+
+The Account page is a small wallet for the key the site made in your browser (or for Adena).
+
+- **Balance card.** Shows your GNOT balance, the network (testnet or mainnet), a refresh button and your address with a copy button.
+- **Deposit.** Shows your address to receive GNOT. On testnet it links to the faucet. On mainnet it warns to use the Gno.land network (`gnoland-1`) only.
+- **Send.** Sends GNOT to another Gno.land address. It checks the address format, the amount and that you have enough for the amount plus the network fee. The network fee is 1 GNOT on top of the amount. On mainnet it asks you to confirm first.
+- **Withdraw.** The same transfer, meant for moving GNOT out to your own exchange or wallet. It adds a tick box to confirm the address and network. There is no memo field, so check the exchange's deposit screen to see whether it needs one.
+- **Points.** Shows your points and whether you are a verified voucher.
+- **Backup and removal.** Show your 24-word phrase or remove the key from this device. This is kept behind one tap.
+- The wallet icon in the header opens this page once you are signed in.
+
 ## How it is built
 
 | Part | What it is |
@@ -218,6 +230,8 @@ Tested:
 - On the live `vouchpool8` realm, with the website and the Telegram bot: a voucher verified through the bot, a need was posted with the author's name, contact and goal, and a vouch, a deposit capped at the goal, a release with the 98% / 2% split and the exact-remainder rule for the second donor all worked.
 
 - On Gno.land mainnet (`gnoland-1`), using the website's Mainnet switch with small amounts of real GNOT, the whole flow ran to the end: a voucher was verified through the Telegram bot, a need was posted with the author's name, contact, a 2 GNOT goal and a proof fingerprint, a 1 GNOT deposit was made and released at 1 vouch, then a second 1 GNOT deposit (the exact remainder) was made and released at 2 vouches. The post is fully funded. `Render("post/0")` shows "Goal 2000000ugnot, released 2000000ugnot, still needed 0ugnot, vouches 2, released deposits 2 of 2".
+
+- On Gno.land mainnet, a withdraw from the Account page was tested with real GNOT. The 1 GNOT network fee was charged as the page states.
 
 Not yet confirmed end to end:
 
